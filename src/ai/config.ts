@@ -24,7 +24,7 @@ export function getAnthropicConfig(): AnthropicConfig {
   ensureEnvLoaded();
   const apiKey = process.env.ANTHROPIC_API_KEY?.trim();
   const maxTokensRaw = process.env.ANTHROPIC_MAX_TOKENS?.trim();
-  const maxTokens = maxTokensRaw ? Number(maxTokensRaw) : 4096;
+  const maxTokens = maxTokensRaw ? Number(maxTokensRaw) : 16384;
 
   return {
     apiKey,
