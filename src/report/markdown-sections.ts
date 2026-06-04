@@ -1,11 +1,15 @@
 import type {
   AnalysisResult,
   AIReport,
-  Component,
   Project,
-  Warning,
-} from "./markdown-export";
-import { DESIGN_PACKET_DISCLAIMER } from "./disclaimer";
+} from "./markdown-export.js";
+import type { Component, Warning } from "../types/index.js";
+import { DESIGN_PACKET_DISCLAIMER } from "./disclaimer.js";
+
+function asMarkdownParagraph(value: string | string[]): string {
+  if (typeof value === "string") return value;
+  return value.map((line) => line.trim()).filter(Boolean).join("\n\n");
+}
 
 const STATUS_LABELS: Record<AnalysisResult["summary"]["status"], string> = {
   good: "Good",
@@ -281,7 +285,7 @@ export function risksAndRecommendationsSection(aiReport: AIReport): string {
 }
 
 export function wiringAndLayoutSection(
-  project: Project,
+  _project: Project,
   analysis: AnalysisResult,
   aiReport: AIReport,
 ): string {
@@ -324,7 +328,7 @@ export function wiringAndLayoutSection(
     ``,
     `### AI wiring guidance`,
     ``,
-    aiReport.wiring_recommendations.trim(),
+    asMarkdownParagraph(aiReport.wiring_recommendations).trim(),
     ``,
     `### Layout zones`,
     ``,
@@ -332,7 +336,7 @@ export function wiringAndLayoutSection(
     ``,
     `### AI layout guidance`,
     ``,
-    aiReport.layout_recommendations.trim(),
+    asMarkdownParagraph(aiReport.layout_recommendations).trim(),
     ``,
   ].join("\n");
 }

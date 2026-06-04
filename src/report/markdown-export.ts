@@ -1,3 +1,10 @@
+import type {
+  AIReport as StructuredAIReport,
+  AnalysisResult,
+  Project,
+} from "../types/index.js";
+import type { AIReport as ApiAIReport } from "../api/types.js";
+import type { AIReport as FallbackAIReport } from "./fallback-report.js";
 import {
   allWarningsSection,
   analysisTablesSection,
@@ -9,150 +16,19 @@ import {
   risksAndRecommendationsSection,
   verdictSection,
   wiringAndLayoutSection,
-} from "./markdown-sections";
+} from "./markdown-sections.js";
 
 /**
- * Minimal local types aligned with AI Hackathon Ideas.md.
- * Replace with shared schema types (e.g. from Zod) when available.
+ * Narrative input for Markdown export (AI-filled blocks).
+ * Flat shape for hackathon markdown; adapters map from API / Zod / fallback reports.
  */
-
-export type Warning = {
-  code: string;
-  severity: "info" | "warning" | "critical";
-  title: string;
-  message: string;
-  affected_components?: string[];
-};
-
-export type LayoutZone = {
-  name: string;
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-  components: string[];
-  notes?: string[];
-};
-
-export type Component = {
-  id: string;
-  name: string;
-  category: string;
-  quantity: number;
-  dimensions_mm: { width: number; height: number; depth: number };
-  weight_kg?: number;
-  input_voltage?: {
-    min_v: number;
-    max_v: number;
-    nominal_v?: number;
-    type: string;
-  };
-  output_voltage?: { nominal_v: number; type: string };
-  max_power_w?: number;
-  typical_power_w?: number;
-  poe_required?: boolean;
-  poe_class?: string;
-  poe_power_w?: number;
-  poe_budget_w?: number;
-  port_count?: number;
-  battery_capacity_wh?: number;
-  operating_temp_c?: { min: number; max: number };
-  ip_rating?: string;
-  nema_rating?: string;
-  mounting?: string;
-  ports?: string[];
-  notes?: string[];
-  source_url?: string;
-};
-
-export type Project = {
-  id: string;
-  name: string;
-  enclosure: {
-    width_mm: number;
-    height_mm: number;
-    depth_mm: number;
-    material?: string;
-    sealed?: boolean;
-    has_fan?: boolean;
-    has_vents?: boolean;
-  };
-  environment: {
-    location_type: string;
-    min_temp_c: number;
-    max_temp_c: number;
-    sun_exposure?: string;
-    humidity?: string;
-  };
-  requirements: {
-    desired_backup_runtime_hours?: number;
-    service_clearance_mm?: number;
-    preferred_mounting?: string[];
-  };
-  components: Component[];
-};
-
-export type AnalysisResult = {
-  buildability_score: number;
-  summary: {
-    status: "good" | "caution" | "high_risk" | "not_recommended";
-    headline: string;
-  };
-  power: {
-    total_typical_w: number;
-    total_max_w: number;
-    warnings: Warning[];
-  };
-  poe: {
-    required_poe_w: number;
-    available_poe_w: number;
-    port_count_required: number;
-    port_count_available: number;
-    warnings: Warning[];
-  };
-  battery: {
-    capacity_wh: number;
-    estimated_runtime_hours_typical: number;
-    estimated_runtime_hours_max: number;
-    desired_runtime_hours?: number;
-    warnings: Warning[];
-  };
-  physical_fit: {
-    enclosure_volume_cm3: number;
-    component_volume_cm3: number;
-    utilization_percent: number;
-    warnings: Warning[];
-  };
-  environment: {
-    min_component_temp_c: number;
-    max_component_temp_c: number;
-    project_min_temp_c: number;
-    project_max_temp_c: number;
-    warnings: Warning[];
-  };
-  thermal: {
-    estimated_heat_load_w: number;
-    risk: "low" | "medium" | "high";
-    warnings: Warning[];
-  };
-  wiring: {
-    recommendations: string[];
-    missing_items: string[];
-  };
-  layout: {
-    zones: LayoutZone[];
-  };
-  all_warnings: Warning[];
-};
-
-/** Narrative blocks filled by AI; must not override deterministic numbers. */
 export type AIReport = {
   executive_summary: string;
   top_risks: string[];
   recommendations: string[];
   compatibility_analysis: string;
-  wiring_recommendations: string;
-  layout_recommendations: string;
+  wiring_recommendations: string | string[];
+  layout_recommendations: string | string[];
   assumptions: string[];
   missing_information: string[];
   final_verdict: string;
@@ -164,6 +40,93 @@ export type ExportDesignPacketOptions = {
   /** Include consolidated warning list from analysis. */
   includeAllWarnings?: boolean;
 };
+
+export type { AnalysisResult, Project };
+export type { Warning, LayoutZone, Component } from "../types/index.js";
+
+/** Map `/api/report` stub or OpenAI payload into export narrative shape. */
+export function adaptApiAIReport(report: ApiAIReport): AIReport {
+  return {
+    executive_summary: report.executive_summary,
+    top_risks: report.top_risks,
+    recommendations: [],
+    compatibility_analysis: report.compatibility_analysis,
+    wiring_recommendations: report.wiring_recommendations,
+    layout_recommendations: report.layout_recommendations,
+    assumptions: report._stub
+      ? ["Report generated from API stub until OpenAI integration is wired."]
+      : [],
+    missing_information: report.missing_information,
+    final_verdict: report.final_verdict,
+  };
+}
+
+/** Map Zod-validated structured AI report (`src/types/ai-report.ts`). */
+export function adaptStructuredAIReport(report: StructuredAIReport): AIReport {
+  const sectionSummaries = [
+    report.sections.compatibility.summary,
+    report.sections.power.summary,
+    report.sections.poe.summary,
+    report.sections.battery.summary,
+    report.sections.thermal.summary,
+    report.sections.environment.summary,
+  ].filter(Boolean);
+
+  const recommendations = [
+    ...report.sections.compatibility.recommendations ?? [],
+    ...report.sections.power.recommendations ?? [],
+    ...report.sections.poe.recommendations ?? [],
+    ...report.sections.battery.recommendations ?? [],
+    ...report.sections.thermal.recommendations ?? [],
+    ...report.sections.environment.recommendations ?? [],
+  ];
+
+  return {
+    executive_summary: report.executive_summary,
+    top_risks: report.top_risks.map(
+      (r) => `**${r.title}** — ${r.explanation}`,
+    ),
+    recommendations,
+    compatibility_analysis: sectionSummaries.join("\n\n"),
+    wiring_recommendations: report.wiring_recommendations,
+    layout_recommendations: report.layout_recommendations,
+    assumptions: report.assumptions,
+    missing_information: [
+      ...report.missing_information,
+      ...report.open_questions,
+    ],
+    final_verdict: `${report.verdict.headline}\n\n${report.disclaimer}`.trim(),
+  };
+}
+
+/** Map template-only fallback report (no external AI). */
+export function adaptFallbackAIReport(report: FallbackAIReport): AIReport {
+  const compatibility = [
+    report.compatibility.power,
+    report.compatibility.poe,
+    report.compatibility.battery,
+    report.compatibility.physical_fit,
+    report.compatibility.environment,
+    report.compatibility.thermal,
+  ].join("\n\n");
+
+  return {
+    executive_summary: report.executive_summary,
+    top_risks: report.top_risks.map(
+      (r) => `**${r.title}** (${r.severity}) — ${r.description}`,
+    ),
+    recommendations: [
+      ...report.wiring_recommendations,
+      ...report.layout_recommendations,
+    ],
+    compatibility_analysis: compatibility,
+    wiring_recommendations: report.wiring_recommendations,
+    layout_recommendations: report.layout_recommendations,
+    assumptions: ["Generated from deterministic rules engine templates only."],
+    missing_information: report.missing_information,
+    final_verdict: report.verdict.summary,
+  };
+}
 
 /**
  * Builds a downloadable Markdown design review packet.
@@ -204,6 +167,6 @@ export {
   assumptionsAndOpenQuestionsSection,
   verdictSection,
   disclaimerSection,
-} from "./markdown-sections";
+} from "./markdown-sections.js";
 
-export { DESIGN_PACKET_DISCLAIMER } from "./disclaimer";
+export { DESIGN_PACKET_DISCLAIMER } from "./disclaimer.js";
