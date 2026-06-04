@@ -4,10 +4,16 @@
   "private": true,
   "description": "Pre-CAD hardware assembly design-review copilot",
   "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test:fallback": "tsx src/report/__tests__/fallback-report.test.ts",
-    "demo:report": "tsx scripts/demo-report.ts"
+    "demo:report": "tsx scripts/demo-report.ts",
+    "test": "npm test -w @boxbrain/core",
+    "build:core": "npm run build -w @boxbrain/core"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.100.1",
