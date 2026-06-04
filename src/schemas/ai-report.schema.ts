@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-/** Shared enums for OpenAI structured output and runtime validation */
+/** Shared enums for Anthropic structured output and runtime validation */
 
 export const buildabilityStatusSchema = z.enum([
   "good",
@@ -120,8 +120,7 @@ export function safeParseAIReport(data: unknown) {
 }
 
 /**
- * JSON Schema compatible object for OpenAI `response_format: { type: "json_schema" }`.
- * Pass to APIs that accept a schema derived from Zod (e.g. zod-to-json-schema) or use
- * `aiReportSchema` with your SDK's structured-output helper.
+ * JSON Schema name for structured output helpers.
+ * Used with Anthropic `zodOutputFormat(aiReportSchema)`.
  */
 export const AI_REPORT_SCHEMA_NAME = "boxbrain_ai_report";

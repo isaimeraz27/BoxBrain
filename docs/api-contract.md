@@ -11,7 +11,7 @@ Preliminary hardware assembly design-review API. All endpoints use **POST** and 
 | Method | Path | Handler | Description |
 |--------|------|---------|-------------|
 | POST | `/api/analyze` | `routeAnalyze` | Rules engine → `AnalysisResult` |
-| POST | `/api/report` | `routeReport` | AI report (stub) → `AIReport` |
+| POST | `/api/report` | `routeReport` | Claude Opus report → `AIReport` (fallback templates if no API key) |
 | POST | `/api/analyze-and-report` | `routeAnalyzeAndReport` | Analyze then report in one call |
 
 Types live in `src/api/types.ts`. Route wiring in `src/api/routes.ts`.
@@ -297,7 +297,7 @@ Use the full `analysis` object from `/api/analyze`.
 }
 ```
 
-> Until OpenAI is wired, `/api/report` returns a template-based report from `generateFallbackReport()` using the same `AIReport` shape as structured AI output.
+> Uses **Claude Opus** (`claude-opus-4-8` by default) with structured JSON output when `ANTHROPIC_API_KEY` is set. Without a key, returns a template-based report from `generateFallbackReport()` using the same `AIReport` shape.
 
 ---
 
@@ -365,6 +365,32 @@ Until Next.js route files exist, import handlers directly in tests:
 import { handleAnalyze } from "@/api/analyze-handler";
 import { handleReport } from "@/api/report-handler";
 ```
+
+---
+
+## Anthropic (Claude Opus) setup
+
+AI reports use the [Anthropic SDK](https://platform.claude.com/docs/en/api/client-sdks) with **structured outputs** (`messages.parse` + `zodOutputFormat`).
+
+### Environment variables
+
+Copy `.env.example` to `.env`:
+
+```bash
+ANTHROPIC_API_KEY=sk-ant-api03-...
+ANTHROPIC_MODEL=claude-opus-4-8   # optional; default is Opus 4.8
+ANTHROPIC_MAX_TOKENS=4096       # optional
+```
+
+If `ANTHROPIC_API_KEY` is unset, `/api/report` automatically falls back to deterministic template reports.
+
+### Local demo (no Next.js required)
+
+```bash
+npm run demo:report
+```
+
+Implementation: `src/ai/anthropic-report.ts` → `callAnthropicForReport()` → wired in `src/api/report-handler.ts`.
 
 ---
 

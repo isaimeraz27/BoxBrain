@@ -1,17 +1,6 @@
 import type { AIReport, AnalysisResult, Project } from "../types/index.js";
+import { callAnthropicForReport } from "../ai/anthropic-report.js";
 import { generateFallbackReport } from "../report/fallback-report.js";
-import { safeParseAIReport } from "../schemas/ai-report.schema.js";
-
-/**
- * Placeholder for OpenAI structured output.
- * TODO: Wire src/ai prompt + client; pass project + analysis only—no invented specs.
- */
-async function callOpenAIForReport(
-  _project: Project,
-  _analysis: AnalysisResult,
-): Promise<AIReport | null> {
-  return null;
-}
 
 export function validateReportRequest(
   body: unknown,
@@ -37,18 +26,25 @@ export function validateReportRequest(
   return { ok: true, project: p, analysis: a };
 }
 
+export type ReportSource = "anthropic" | "fallback";
+
+export type GenerateReportResult = {
+  report: AIReport;
+  source: ReportSource;
+};
+
 export async function generateReport(
   project: Project,
   analysis: AnalysisResult,
-): Promise<AIReport> {
-  const fromAi = await callOpenAIForReport(project, analysis);
-  if (fromAi) {
-    const parsed = safeParseAIReport(fromAi);
-    if (parsed.success) {
-      return parsed.data;
-    }
+): Promise<GenerateReportResult> {
+  const fromAnthropic = await callAnthropicForReport(project, analysis);
+  if (fromAnthropic) {
+    return { report: fromAnthropic, source: "anthropic" };
   }
-  return generateFallbackReport(project, analysis);
+  return {
+    report: generateFallbackReport(project, analysis),
+    source: "fallback",
+  };
 }
 
 export async function handleReport(body: unknown): Promise<AIReport> {
@@ -56,7 +52,8 @@ export async function handleReport(body: unknown): Promise<AIReport> {
   if (!validated.ok) {
     throw new ReportValidationError(validated.error);
   }
-  return generateReport(validated.project, validated.analysis);
+  const { report } = await generateReport(validated.project, validated.analysis);
+  return report;
 }
 
 export class ReportValidationError extends Error {

@@ -5,10 +5,17 @@
   "description": "Pre-CAD hardware assembly design-review copilot",
   "type": "module",
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:fallback": "tsx src/report/__tests__/fallback-report.test.ts",
+    "demo:report": "tsx scripts/demo-report.ts"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.100.1",
+    "zod": "^4.4.3"
   },
   "devDependencies": {
-    "typescript": "^5.7.2",
-    "zod": "^3.24.1"
+    "@types/node": "^25.9.1",
+    "tsx": "^4.22.4",
+    "typescript": "^5.7.2"
   }
 }

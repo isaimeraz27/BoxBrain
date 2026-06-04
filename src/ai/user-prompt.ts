@@ -17,7 +17,7 @@ function projectWithoutComponents(project: Project): Omit<Project, "components">
 }
 
 /**
- * Builds the user message for OpenAI after deterministic analysis completes.
+ * Builds the user message for Claude after deterministic analysis completes.
  * Serializes full context as JSON for structured-output parsing.
  */
 export function buildUserPrompt({
