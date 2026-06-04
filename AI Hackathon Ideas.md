@@ -224,6 +224,26 @@ The MVP must be demoable, not perfect.
 
 ---
 
+## Team integration (read this)
+
+Parallel work only stays aligned if everyone uses the same **API contract** and **shared package**:
+
+| Artifact | Purpose |
+|----------|---------|
+| [`docs/API-CONTRACT.md`](docs/API-CONTRACT.md) | **Source of truth** for `/api/analyze`, `/api/demo`, `/api/report`, Supabase tables, and who owns what |
+| `packages/core` (`@boxbrain/core`) | Person 2: Zod types, `analyze(project)`, `getDemoProject()`, warning codes |
+| `docs/PERSON2-PLAN.md` | Person 2 implementation notes |
+
+**Person 1** implements Next.js routes on Vercel exactly as in `API-CONTRACT.md` and imports `@boxbrain/core` — do not reimplement formulas in the UI.
+
+**Person 2** changes types or scoring → update `API-CONTRACT.md` changelog and ping the channel.
+
+**Person 3** calls `POST /api/report` with `{ project, result }` from analyze; never recalculates budgets.
+
+Deployment: **Vercel** (app + API routes) + optional **Supabase** (project JSON persistence). Deterministic analysis runs on the server via `@boxbrain/core` (no separate rules microservice for hackathon).
+
+---
+
 ## Suggested tech stack
 
 Use whatever the team is fastest with. Recommended:
@@ -347,6 +367,8 @@ type Component = {
   };
 
   max_power_w?: number;
+  /** Rated DC output (W) for power supplies — not self-consumption. */
+  output_power_w?: number;
   typical_power_w?: number;
 
   poe_required?: boolean;
@@ -861,6 +883,7 @@ Use this seed project for the hackathon demo.
     "dimensions_mm": { "width": 125, "height": 125, "depth": 65 },
     "input_voltage": { "min_v": 100, "max_v": 240, "nominal_v": 120, "type": "AC" },
     "output_voltage": { "nominal_v": 48, "type": "DC" },
+    "output_power_w": 150,
     "typical_power_w": 5,
     "max_power_w": 10,
     "operating_temp_c": { "min": -25, "max": 70 },

@@ -1,0 +1,12 @@
+{
+  "name": "boxbrain",
+  "private": true,
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "test": "npm test -w @boxbrain/core",
+    "build:core": "npm run build -w @boxbrain/core"
+  }
+}
