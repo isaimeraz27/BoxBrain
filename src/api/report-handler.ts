@@ -1,4 +1,6 @@
-import type { AIReport, AnalysisResult, Project } from "./types";
+import type { AIReport, AnalysisResult, Project } from "../types/index.js";
+import { generateFallbackReport } from "../report/fallback-report.js";
+import { safeParseAIReport } from "../schemas/ai-report.schema.js";
 
 /**
  * Placeholder for OpenAI structured output.
@@ -6,44 +8,13 @@ import type { AIReport, AnalysisResult, Project } from "./types";
  */
 async function callOpenAIForReport(
   _project: Project,
-  _analysis: AnalysisResult
+  _analysis: AnalysisResult,
 ): Promise<AIReport | null> {
   return null;
 }
 
-function buildStubReport(project: Project, analysis: AnalysisResult): AIReport {
-  const topRisks = analysis.all_warnings
-    .filter((w) => w.severity === "critical" || w.severity === "warning")
-    .slice(0, 5)
-    .map((w) => `${w.title}: ${w.message}`);
-
-  return {
-    executive_summary: `Preliminary design review for "${project.name}" (buildability score ${analysis.buildability_score}/100). ${analysis.summary.headline} This is stub output until the AI report agent is connected.`,
-    top_risks: topRisks.length > 0 ? topRisks : ["No warnings in analysis payload."],
-    compatibility_analysis:
-      "Deterministic checks show battery runtime and cold-weather rating gaps, 12 V vs 48 V power path mismatch, and elevated thermal risk in a sealed outdoor pedestal with direct sun. PoE budget appears marginally adequate at max camera draw. Volume utilization is moderate but does not guarantee physical fit or wire routing clearance.",
-    wiring_recommendations: analysis.wiring.recommendations,
-    layout_recommendations: [
-      "Keep battery and AC/DC power supply in the bottom zone.",
-      "Place Jetson and router in the middle with port-facing service clearance.",
-      "Mount PoE switch on DIN rail with slack for camera homeruns.",
-      "Plan bottom-to-top airflow path if vents or fan are added later.",
-    ],
-    missing_information: [
-      ...analysis.wiring.missing_items,
-      "Confirmed DC-DC converter ratings and efficiency",
-      "Actual camera power draw in day vs IR/night modes",
-    ],
-    final_verdict:
-      "Preliminary verdict: High risk but prototypeable with changes. Do not treat as production-ready until power conversion, thermal design, fusing, grounding, and outdoor cable entry are reviewed by a qualified engineer or installer.",
-    verdict_category: "high_risk",
-    generated_at: new Date().toISOString(),
-    _stub: true,
-  };
-}
-
 export function validateReportRequest(
-  body: unknown
+  body: unknown,
 ): { ok: true; project: Project; analysis: AnalysisResult } | { ok: false; error: string } {
   if (!body || typeof body !== "object") {
     return { ok: false, error: "Request body must be a JSON object" };
@@ -68,13 +39,16 @@ export function validateReportRequest(
 
 export async function generateReport(
   project: Project,
-  analysis: AnalysisResult
+  analysis: AnalysisResult,
 ): Promise<AIReport> {
   const fromAi = await callOpenAIForReport(project, analysis);
   if (fromAi) {
-    return fromAi;
+    const parsed = safeParseAIReport(fromAi);
+    if (parsed.success) {
+      return parsed.data;
+    }
   }
-  return buildStubReport(project, analysis);
+  return generateFallbackReport(project, analysis);
 }
 
 export async function handleReport(body: unknown): Promise<AIReport> {

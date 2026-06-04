@@ -194,39 +194,39 @@ Accepts either `{ "project": Project }` or a bare `Project` object.
         "affected_components": ["battery"]
       },
       {
-        "code": "BATTERY_TEMP_MIN_TOO_HIGH",
+        "code": "BATTERY_COLD_TEMP_MISMATCH",
         "severity": "critical",
         "title": "Battery not rated for minimum ambient",
         "message": "Backup battery minimum operating temperature is 0°C...",
         "affected_components": ["battery"]
       },
       {
-        "code": "THERMAL_SEALED_OUTDOOR_DIRECT_SUN",
+        "code": "THERMAL_HIGH_RISK_SEALED_OUTDOOR",
         "severity": "critical",
         "title": "Thermal risk in sealed outdoor enclosure",
         "message": "Sealed enclosure with no fan/vents..."
       },
       {
-        "code": "VOLTAGE_12V_BATTERY_48V_POE_MISMATCH",
+        "code": "VOLTAGE_RAIL_MISMATCH",
         "severity": "critical",
         "title": "12 V battery vs 48 V PoE switch input",
         "message": "PoE switch expects ~48–56 V DC...",
         "affected_components": ["battery", "poe-switch"]
       },
       {
-        "code": "POE_BUDGET_CLOSE",
+        "code": "POE_BUDGET_TIGHT",
         "severity": "warning",
         "title": "PoE budget close at maximum camera draw",
         "message": "Two cameras at 25 W max (50 W) on a 60 W PoE budget..."
       },
       {
-        "code": "POWER_ARCHITECTURE_UNCLEAR",
+        "code": "POWER_ARCHITECTURE_INCOMPLETE",
         "severity": "warning",
         "title": "Power architecture needs clarification",
         "message": "Document AC input → 48 V rail → 12 V loads..."
       },
       {
-        "code": "SURGE_PROTECTION_GROUNDING_NEEDED",
+        "code": "OUTDOOR_SURGE_PROTECTION_NEEDED",
         "severity": "warning",
         "title": "Outdoor surge protection and grounding",
         "message": "Add surge protection on outdoor Ethernet/camera runs..."
@@ -264,22 +264,40 @@ Use the full `analysis` object from `/api/analyze`.
 ```json
 {
   "report": {
-    "executive_summary": "Preliminary design review for \"Outdoor LPR Pedestal\" (buildability score 54/100)...",
+    "executive_summary": "Deterministic checks found significant compatibility risks...",
+    "verdict": {
+      "status": "high_risk",
+      "headline": "Prototypeable with changes: battery runtime, cold-weather battery rating...",
+      "confidence": "medium"
+    },
     "top_risks": [
-      "Battery runtime below desired backup: Estimated ~1.4 h...",
-      "Battery not rated for minimum ambient: Backup battery minimum operating temperature is 0°C..."
+      {
+        "rank": 1,
+        "title": "Battery runtime below desired backup",
+        "explanation": "Battery backup at typical load is estimated at 1.42 h...",
+        "warning_codes": ["BATTERY_RUNTIME_BELOW_DESIRED"],
+        "affected_components": ["battery"]
+      }
     ],
-    "compatibility_analysis": "Deterministic checks show battery runtime and cold-weather rating gaps...",
+    "sections": {
+      "compatibility": { "title": "Compatibility & physical fit", "summary": "...", "key_findings": [] },
+      "power": { "title": "Power budget", "summary": "...", "key_findings": [], "calculated_facts": ["Typical load: 72 W"] },
+      "poe": { "title": "PoE budget", "summary": "...", "key_findings": [] },
+      "battery": { "title": "Battery & runtime", "summary": "...", "key_findings": [] },
+      "thermal": { "title": "Thermal", "summary": "...", "key_findings": [] },
+      "environment": { "title": "Environment & temperature", "summary": "...", "key_findings": [] }
+    },
     "wiring_recommendations": ["Place battery and 48 V power supply in the bottom zone..."],
-    "layout_recommendations": ["Keep battery and AC/DC power supply in the bottom zone."],
-    "missing_information": ["DC-DC boost or UPS path from 12 V battery to 48 V PoE rail", "..."],
-    "final_verdict": "Preliminary verdict: High risk but prototypeable with changes...",
-    "verdict_category": "high_risk",
-    "generated_at": "2026-06-04T12:00:00.000Z",
-    "_stub": true
+    "layout_recommendations": ["Bottom — power (0, 0.7, 1×0.3): battery, power-supply."],
+    "missing_information": ["DC-DC boost or UPS path from 12 V battery to 48 V PoE rail"],
+    "assumptions": ["Battery runtime uses ~85% round-trip efficiency (rules engine default)."],
+    "open_questions": ["What DC-DC boost or UPS path connects the 12 V battery to the 48 V PoE switch input?"],
+    "disclaimer": "Preliminary verdict: High risk but may be prototypeable with changes..."
   }
 }
 ```
+
+> Until OpenAI is wired, `/api/report` returns a template-based report from `generateFallbackReport()` using the same `AIReport` shape as structured AI output.
 
 ---
 
@@ -294,7 +312,7 @@ Same as `/api/analyze` (`{ project }` or bare `Project`).
 ```json
 {
   "analysis": { "buildability_score": 54, "...": "..." },
-  "report": { "executive_summary": "...", "verdict_category": "high_risk", "_stub": true }
+  "report": { "executive_summary": "...", "verdict": { "status": "high_risk", "headline": "...", "confidence": "medium" } }
 }
 ```
 
@@ -305,14 +323,14 @@ Same as `/api/analyze` (`{ project }` or bare `Project`).
 | Code | Severity | Demo meaning |
 |------|----------|----------------|
 | `BATTERY_RUNTIME_BELOW_DESIRED` | critical | 120 Wh battery cannot sustain 4 h at ~72 W typical |
-| `BATTERY_TEMP_MIN_TOO_HIGH` | critical | Battery min 0°C vs project -10°C |
-| `THERMAL_SEALED_OUTDOOR_DIRECT_SUN` | critical | Sealed box, no vents/fan, direct sun |
-| `VOLTAGE_12V_BATTERY_48V_POE_MISMATCH` | critical | 12 V backup vs 48 V PoE switch input |
-| `POE_BUDGET_CLOSE` | warning | 50 W cameras on 60 W budget |
-| `POWER_ARCHITECTURE_UNCLEAR` | warning | AC/48 V/12 V rails and failover undocumented |
-| `SURGE_PROTECTION_GROUNDING_NEEDED` | warning | Outdoor camera/network protection |
+| `BATTERY_COLD_TEMP_MISMATCH` | critical | Battery min 0°C vs project -10°C |
+| `THERMAL_HIGH_RISK_SEALED_OUTDOOR` | critical | Sealed box, no vents/fan, direct sun |
+| `VOLTAGE_RAIL_MISMATCH` | critical | 12 V backup vs 48 V PoE switch input |
+| `POE_BUDGET_TIGHT` | warning | 50 W cameras on 60 W budget |
+| `POWER_ARCHITECTURE_INCOMPLETE` | warning | AC/48 V/12 V rails and failover undocumented |
+| `OUTDOOR_SURGE_PROTECTION_NEEDED` | warning | Outdoor camera/network protection |
 
-Constants: `WARNING_CODES` in `src/api/analyze-handler.ts`.
+Canonical constants: `WARNING_CODES` in `src/warnings/codes.ts` (re-exported from `src/types` and `src/api/analyze-handler`).
 
 ---
 
@@ -333,12 +351,12 @@ curl -s -X POST http://localhost:3000/api/analyze \
 
 curl -s -X POST http://localhost:3000/api/report \
   -H "Content-Type: application/json" \
-  -d "$(jq -c '{ project: .project, analysis: .analysis }' /tmp/analyze.json)" | jq '.report.verdict_category'
+  -d "$(jq -c '{ project: .project, analysis: .analysis }' /tmp/analyze.json)" | jq '.report.verdict.status'
 
 # Analyze + report in one step
 curl -s -X POST http://localhost:3000/api/analyze-and-report \
   -H "Content-Type: application/json" \
-  -d @docs/fixtures/demo-lpr-project.json | jq '{ score: .analysis.buildability_score, verdict: .report.verdict_category }'
+  -d @docs/fixtures/demo-lpr-project.json | jq '{ score: .analysis.buildability_score, verdict: .report.verdict.status }'
 ```
 
 Until Next.js route files exist, import handlers directly in tests:

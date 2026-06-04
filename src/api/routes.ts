@@ -49,7 +49,7 @@ export const API_ROUTES: Record<ApiRouteId, ApiRouteDefinition> = {
     path: "/api/report",
     method: HTTP_METHOD,
     summary:
-      "Generate AI design-review report from project + prior analysis (stub returns placeholder AIReport).",
+      "Generate AI design-review report from project + prior analysis (fallback templates until OpenAI is wired).",
     requestType: "ReportRequest",
     responseType: "ReportResponse",
   },

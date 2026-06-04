@@ -1,9 +1,10 @@
 import type {
-  AnalysisResult,
   AIReport,
+  AnalysisResult,
+  Component,
   Project,
-} from "./markdown-export.js";
-import type { Component, Warning } from "../types/index.js";
+  Warning,
+} from "../types/index.js";
 import { DESIGN_PACKET_DISCLAIMER } from "./disclaimer.js";
 
 function asMarkdownParagraph(value: string | string[]): string {
@@ -262,13 +263,32 @@ export function environmentThermalSection(analysis: AnalysisResult): string {
 export function risksAndRecommendationsSection(aiReport: AIReport): string {
   const risks =
     aiReport.top_risks.length > 0
-      ? aiReport.top_risks.map((r) => `- ${r}`).join("\n")
+      ? aiReport.top_risks
+          .map(
+            (r) =>
+              `- **${r.rank}. ${r.title}** — ${r.explanation}` +
+              (r.warning_codes.length
+                ? ` _(codes: ${r.warning_codes.join(", ")})_`
+                : ""),
+          )
+          .join("\n")
       : "_No risks listed._";
 
+  const sectionRecs = [
+    aiReport.sections.compatibility.recommendations,
+    aiReport.sections.power.recommendations,
+    aiReport.sections.poe.recommendations,
+    aiReport.sections.battery.recommendations,
+    aiReport.sections.thermal.recommendations,
+    aiReport.sections.environment.recommendations,
+  ]
+    .flatMap((r) => r ?? [])
+    .filter(Boolean);
+
   const recs =
-    aiReport.recommendations.length > 0
-      ? aiReport.recommendations.map((r) => `- ${r}`).join("\n")
-      : "_No recommendations listed._";
+    sectionRecs.length > 0
+      ? sectionRecs.map((r) => `- ${r}`).join("\n")
+      : "_No section recommendations listed._";
 
   return [
     `## Risks & recommendations`,
@@ -352,17 +372,28 @@ export function assumptionsAndOpenQuestionsSection(aiReport: AIReport): string {
       ? aiReport.missing_information.map((m) => `- ${m}`).join("\n")
       : "_None listed._";
 
-  const compatibility =
-    aiReport.compatibility_analysis.trim().length > 0
-      ? aiReport.compatibility_analysis.trim()
-      : "_No compatibility narrative provided._";
+  const openQuestions =
+    aiReport.open_questions.length > 0
+      ? aiReport.open_questions.map((q) => `- ${q}`).join("\n")
+      : "_None listed._";
+
+  const compatibilitySections = [
+    aiReport.sections.compatibility,
+    aiReport.sections.power,
+    aiReport.sections.poe,
+    aiReport.sections.battery,
+    aiReport.sections.thermal,
+    aiReport.sections.environment,
+  ]
+    .map((s) => `#### ${s.title}\n\n${s.summary}\n\n${s.key_findings.map((f) => `- ${f}`).join("\n")}`)
+    .join("\n\n");
 
   return [
     `## Assumptions & open questions`,
     ``,
-    `### Compatibility analysis`,
+    `### Compatibility & analysis narrative`,
     ``,
-    compatibility,
+    compatibilitySections.trim() || "_No compatibility narrative provided._",
     ``,
     `### Assumptions`,
     ``,
@@ -372,14 +403,24 @@ export function assumptionsAndOpenQuestionsSection(aiReport: AIReport): string {
     ``,
     missing,
     ``,
+    `### Open questions`,
+    ``,
+    openQuestions,
+    ``,
   ].join("\n");
 }
 
 export function verdictSection(aiReport: AIReport): string {
+  const headline = aiReport.verdict.headline.trim();
+  const body = aiReport.disclaimer.trim().replace(/\n/g, "\n> ");
   return [
     `## Final verdict`,
     ``,
-    `> ${aiReport.final_verdict.trim().replace(/\n/g, "\n> ")}`,
+    `> **${headline}**`,
+    `>`,
+    `> _Confidence: ${aiReport.verdict.confidence} · Status: ${aiReport.verdict.status}_`,
+    `>`,
+    `> ${body}`,
     ``,
   ].join("\n");
 }

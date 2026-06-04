@@ -1,8 +1,6 @@
-export type BuildabilityStatus =
-  | "good"
-  | "caution"
-  | "high_risk"
-  | "not_recommended";
+import type { BuildabilityStatus } from "../types/analysis.js";
+
+export type { BuildabilityStatus };
 
 /** Map buildability score (0–100) to verdict status per spec bands. */
 export function scoreToVerdict(score: number): BuildabilityStatus {

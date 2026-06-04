@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { generateFallbackReport } from "../fallback-report.js";
-import type { AnalysisResult, Project } from "../fallback-report.js";
+import { exportDesignPacket } from "../markdown-export.js";
 import { scoreToVerdict, statusLabel } from "../verdict.js";
+import { WARNING_CODES } from "../../warnings/codes.js";
+import type { AnalysisResult, Project } from "../../types/index.js";
 
 const demoProject: Project = {
   id: "demo-lpr-pedestal",
@@ -28,16 +30,52 @@ const demoProject: Project = {
     preferred_mounting: ["DIN rail", "panel"],
   },
   components: [
-    { id: "jetson", name: "NVIDIA Jetson Edge AI Computer", category: "compute" },
-    { id: "lpr-camera", name: "PoE LPR Camera", category: "camera" },
-    { id: "router", name: "Industrial LTE Router", category: "router" },
-    { id: "poe-switch", name: "4-Port Industrial PoE Switch", category: "switch" },
-    { id: "battery", name: "12V Backup Battery", category: "battery" },
-    { id: "power-supply", name: "48V DIN Rail Power Supply", category: "power_supply" },
+    {
+      id: "jetson",
+      name: "NVIDIA Jetson Edge AI Computer",
+      category: "compute",
+      quantity: 1,
+      dimensions_mm: { width: 100, height: 70, depth: 50 },
+    },
+    {
+      id: "lpr-camera",
+      name: "PoE LPR Camera",
+      category: "camera",
+      quantity: 2,
+      dimensions_mm: { width: 95, height: 95, depth: 230 },
+    },
+    {
+      id: "router",
+      name: "Industrial LTE Router",
+      category: "router",
+      quantity: 1,
+      dimensions_mm: { width: 115, height: 95, depth: 35 },
+    },
+    {
+      id: "poe-switch",
+      name: "4-Port Industrial PoE Switch",
+      category: "switch",
+      quantity: 1,
+      dimensions_mm: { width: 145, height: 120, depth: 45 },
+    },
+    {
+      id: "battery",
+      name: "12V Backup Battery",
+      category: "battery",
+      quantity: 1,
+      dimensions_mm: { width: 180, height: 165, depth: 75 },
+    },
+    {
+      id: "power-supply",
+      name: "48V DIN Rail Power Supply",
+      category: "power_supply",
+      quantity: 1,
+      dimensions_mm: { width: 125, height: 125, depth: 65 },
+    },
   ],
 };
 
-/** Representative rules-engine output for demo LPR pedestal (expected hackathon warnings). */
+/** Representative rules-engine output using canonical warning codes. */
 const demoAnalysis: AnalysisResult = {
   buildability_score: 49,
   summary: {
@@ -50,7 +88,7 @@ const demoAnalysis: AnalysisResult = {
     total_max_w: 165,
     warnings: [
       {
-        code: "VOLTAGE_RAIL_MISMATCH",
+        code: WARNING_CODES.VOLTAGE_RAIL_MISMATCH,
         severity: "critical",
         title: "12V battery cannot feed 48V PoE switch directly",
         message:
@@ -58,7 +96,7 @@ const demoAnalysis: AnalysisResult = {
         affected_components: ["battery", "poe-switch"],
       },
       {
-        code: "POWER_ARCHITECTURE_INCOMPLETE",
+        code: WARNING_CODES.POWER_ARCHITECTURE_INCOMPLETE,
         severity: "warning",
         title: "Power architecture needs clarification",
         message:
@@ -74,7 +112,7 @@ const demoAnalysis: AnalysisResult = {
     port_count_available: 4,
     warnings: [
       {
-        code: "POE_BUDGET_TIGHT",
+        code: WARNING_CODES.POE_BUDGET_TIGHT,
         severity: "warning",
         title: "PoE budget is tight at max camera draw",
         message:
@@ -90,7 +128,7 @@ const demoAnalysis: AnalysisResult = {
     desired_runtime_hours: 4,
     warnings: [
       {
-        code: "BATTERY_RUNTIME_BELOW_DESIRED",
+        code: WARNING_CODES.BATTERY_RUNTIME_BELOW_DESIRED,
         severity: "warning",
         title: "Battery runtime below desired backup",
         message:
@@ -98,7 +136,7 @@ const demoAnalysis: AnalysisResult = {
         affected_components: ["battery"],
       },
       {
-        code: "BATTERY_COLD_TEMP",
+        code: WARNING_CODES.BATTERY_COLD_TEMP_MISMATCH,
         severity: "critical",
         title: "Battery not rated for minimum ambient",
         message:
@@ -113,7 +151,7 @@ const demoAnalysis: AnalysisResult = {
     utilization_percent: 52,
     warnings: [
       {
-        code: "PHYSICAL_UTILIZATION_HIGH",
+        code: WARNING_CODES.PHYSICAL_UTILIZATION_HIGH,
         severity: "warning",
         title: "Enclosure utilization is high",
         message: "Allow space for wiring bundles and service access.",
@@ -128,7 +166,7 @@ const demoAnalysis: AnalysisResult = {
     project_max_temp_c: 45,
     warnings: [
       {
-        code: "BATTERY_COLD_TEMP",
+        code: WARNING_CODES.BATTERY_COLD_TEMP_MISMATCH,
         severity: "critical",
         title: "Battery not rated for minimum ambient",
         message:
@@ -142,7 +180,7 @@ const demoAnalysis: AnalysisResult = {
     risk: "high",
     warnings: [
       {
-        code: "THERMAL_SEALED_OUTDOOR",
+        code: WARNING_CODES.THERMAL_HIGH_RISK_SEALED_OUTDOOR,
         severity: "critical",
         title: "Sealed outdoor enclosure thermal risk",
         message:
@@ -198,7 +236,7 @@ const demoAnalysis: AnalysisResult = {
   },
   all_warnings: [
     {
-      code: "BATTERY_COLD_TEMP",
+      code: WARNING_CODES.BATTERY_COLD_TEMP_MISMATCH,
       severity: "critical",
       title: "Battery not rated for minimum ambient",
       message:
@@ -206,7 +244,7 @@ const demoAnalysis: AnalysisResult = {
       affected_components: ["battery"],
     },
     {
-      code: "VOLTAGE_RAIL_MISMATCH",
+      code: WARNING_CODES.VOLTAGE_RAIL_MISMATCH,
       severity: "critical",
       title: "12V battery cannot feed 48V PoE switch directly",
       message:
@@ -214,7 +252,7 @@ const demoAnalysis: AnalysisResult = {
       affected_components: ["battery", "poe-switch"],
     },
     {
-      code: "THERMAL_SEALED_OUTDOOR",
+      code: WARNING_CODES.THERMAL_HIGH_RISK_SEALED_OUTDOOR,
       severity: "critical",
       title: "Sealed outdoor enclosure thermal risk",
       message:
@@ -222,7 +260,7 @@ const demoAnalysis: AnalysisResult = {
       affected_components: ["jetson"],
     },
     {
-      code: "BATTERY_RUNTIME_BELOW_DESIRED",
+      code: WARNING_CODES.BATTERY_RUNTIME_BELOW_DESIRED,
       severity: "warning",
       title: "Battery runtime below desired backup",
       message:
@@ -230,7 +268,7 @@ const demoAnalysis: AnalysisResult = {
       affected_components: ["battery"],
     },
     {
-      code: "POE_BUDGET_TIGHT",
+      code: WARNING_CODES.POE_BUDGET_TIGHT,
       severity: "warning",
       title: "PoE budget is tight at max camera draw",
       message:
@@ -238,20 +276,20 @@ const demoAnalysis: AnalysisResult = {
       affected_components: ["lpr-camera", "poe-switch"],
     },
     {
-      code: "PHYSICAL_UTILIZATION_HIGH",
+      code: WARNING_CODES.PHYSICAL_UTILIZATION_HIGH,
       severity: "warning",
       title: "Enclosure utilization is high",
       message: "Allow space for wiring bundles and service access.",
     },
     {
-      code: "POWER_ARCHITECTURE_INCOMPLETE",
+      code: WARNING_CODES.POWER_ARCHITECTURE_INCOMPLETE,
       severity: "warning",
       title: "Power architecture needs clarification",
       message:
         "Document AC input, 48 V rail, 12 V rail, and any DC-DC converters between battery, Jetson, router, and switch.",
     },
     {
-      code: "OUTDOOR_SURGE_GROUNDING",
+      code: WARNING_CODES.OUTDOOR_SURGE_PROTECTION_NEEDED,
       severity: "warning",
       title: "Outdoor surge and grounding not specified",
       message:
@@ -260,7 +298,6 @@ const demoAnalysis: AnalysisResult = {
   ],
 };
 
-// --- score bands ---
 assert.equal(scoreToVerdict(90), "good");
 assert.equal(scoreToVerdict(85), "good");
 assert.equal(scoreToVerdict(84), "caution");
@@ -272,44 +309,47 @@ assert.equal(scoreToVerdict(39), "not_recommended");
 const report = generateFallbackReport(demoProject, demoAnalysis);
 
 assert.equal(report.verdict.status, "high_risk");
-assert.equal(report.verdict.buildability_score, 49);
 assert.equal(scoreToVerdict(demoAnalysis.buildability_score), report.verdict.status);
 assert.ok(
   report.executive_summary.includes("Outdoor LPR Pedestal"),
-  "executive summary references project name"
+  "executive summary references project name",
 );
 assert.ok(
-  report.compatibility.battery.includes("1.3"),
-  "battery section uses analysis runtime, not invented values"
+  report.sections.battery.summary.includes("1.3") ||
+    report.sections.battery.key_findings.some((f) => f.includes("1.3")),
+  "battery section uses analysis runtime, not invented values",
 );
 assert.ok(
-  report.compatibility.poe.includes("50") && report.compatibility.poe.includes("60"),
-  "PoE section cites required/available watts from analysis"
+  report.sections.poe.calculated_facts?.some((f) => f.includes("50")) &&
+    report.sections.poe.calculated_facts?.some((f) => f.includes("60")),
+  "PoE section cites required/available watts from analysis",
 );
 
 const criticalCodes = new Set(
   demoAnalysis.all_warnings
     .filter((w) => w.severity === "critical")
-    .map((w) => w.code)
+    .map((w) => w.code),
 );
-const topCritical = report.top_risks.filter((r) => r.severity === "critical");
-assert.ok(topCritical.length >= criticalCodes.size, "top_risks includes critical warnings");
 for (const code of criticalCodes) {
   assert.ok(
-    report.top_risks.some((r) => r.code === code),
-    `top_risks includes critical code ${code}`
+    report.top_risks.some((r) => r.warning_codes.includes(code)),
+    `top_risks includes critical code ${code}`,
   );
 }
 
 assert.ok(
   report.missing_information.some((m) => m.includes("Surge")),
-  "missing_information includes wiring.missing_items"
+  "missing_information includes wiring.missing_items",
 );
 assert.equal(report.wiring_recommendations.length, 4);
 assert.ok(report.layout_recommendations.some((l) => l.includes("Bottom zone")));
 
-assert.equal(report.headline, demoAnalysis.summary.headline);
-assert.equal(report.verdict.label, statusLabel("high_risk"));
+assert.equal(report.verdict.headline, demoAnalysis.summary.headline);
+assert.equal(report.verdict.confidence, "medium");
+
+const markdown = exportDesignPacket(demoProject, demoAnalysis, report);
+assert.ok(markdown.includes("# BoxBrain Design Review Packet"));
+assert.ok(markdown.includes("Outdoor LPR Pedestal"));
 
 console.log("fallback-report.test.ts: all assertions passed");
-console.log("Demo headline:", report.headline);
+console.log("Demo headline:", report.verdict.headline);

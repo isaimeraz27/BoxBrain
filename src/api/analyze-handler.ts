@@ -1,24 +1,14 @@
-import type { AnalysisResult, Project, Warning } from "./types";
+import type { AnalysisResult, Project, Warning } from "../types/index.js";
+import { WARNING_CODES } from "../warnings/codes.js";
 
-/** Stable warning codes for rules engine and UI mapping */
-export const WARNING_CODES = {
-  BATTERY_RUNTIME_BELOW_DESIRED: "BATTERY_RUNTIME_BELOW_DESIRED",
-  BATTERY_TEMP_MIN_TOO_HIGH: "BATTERY_TEMP_MIN_TOO_HIGH",
-  THERMAL_SEALED_OUTDOOR_DIRECT_SUN: "THERMAL_SEALED_OUTDOOR_DIRECT_SUN",
-  VOLTAGE_12V_BATTERY_48V_POE_MISMATCH: "VOLTAGE_12V_BATTERY_48V_POE_MISMATCH",
-  POE_BUDGET_CLOSE: "POE_BUDGET_CLOSE",
-  POWER_ARCHITECTURE_UNCLEAR: "POWER_ARCHITECTURE_UNCLEAR",
-  SURGE_PROTECTION_GROUNDING_NEEDED: "SURGE_PROTECTION_GROUNDING_NEEDED",
-} as const;
-
-export type WarningCode = (typeof WARNING_CODES)[keyof typeof WARNING_CODES];
+export { WARNING_CODES, type WarningCode } from "../warnings/codes.js";
 
 function warn(
-  code: WarningCode,
+  code: string,
   severity: Warning["severity"],
   title: string,
   message: string,
-  affected_components?: string[]
+  affected_components?: string[],
 ): Warning {
   return { code, severity, title, message, affected_components };
 }
@@ -35,55 +25,55 @@ export function analyzeProject(_project: Project): AnalysisResult {
     "critical",
     "Battery runtime below desired backup",
     `Estimated ~1.4 h at typical load (120 Wh ÷ ~72 W × 0.85 efficiency) is well below the ${desiredRuntime}-hour backup target.`,
-    ["battery"]
+    ["battery"],
   );
 
   const batteryTempWarning = warn(
-    WARNING_CODES.BATTERY_TEMP_MIN_TOO_HIGH,
+    WARNING_CODES.BATTERY_COLD_TEMP_MISMATCH,
     "critical",
     "Battery not rated for minimum ambient",
     "Backup battery minimum operating temperature is 0°C; project minimum is -10°C. Cold-weather operation needs a battery rated for sub-zero ambient or heated enclosure.",
-    ["battery"]
+    ["battery"],
   );
 
   const thermalWarning = warn(
-    WARNING_CODES.THERMAL_SEALED_OUTDOOR_DIRECT_SUN,
+    WARNING_CODES.THERMAL_HIGH_RISK_SEALED_OUTDOOR,
     "critical",
     "Thermal risk in sealed outdoor enclosure",
     "Sealed enclosure with no fan/vents, direct sun exposure, and ~72 W typical internal heat load creates high risk of overheating. Add ventilation, active cooling, or validate with thermal testing.",
-    []
+    [],
   );
 
   const voltageWarning = warn(
-    WARNING_CODES.VOLTAGE_12V_BATTERY_48V_POE_MISMATCH,
+    WARNING_CODES.VOLTAGE_RAIL_MISMATCH,
     "critical",
     "12 V battery vs 48 V PoE switch input",
     "PoE switch expects ~48–56 V DC while backup battery is 12 V nominal. A verified DC-DC boost, UPS, or 48 V battery architecture is required—do not assume direct connection.",
-    ["battery", "poe-switch"]
+    ["battery", "poe-switch"],
   );
 
   const poeCloseWarning = warn(
-    WARNING_CODES.POE_BUDGET_CLOSE,
+    WARNING_CODES.POE_BUDGET_TIGHT,
     "warning",
     "PoE budget close at maximum camera draw",
     "Two cameras at 25 W max (50 W) on a 60 W PoE budget leaves ~10 W headroom. IR/night mode may increase draw; monitor actual consumption in field test.",
-    ["lpr-camera", "poe-switch"]
+    ["lpr-camera", "poe-switch"],
   );
 
   const powerArchWarning = warn(
-    WARNING_CODES.POWER_ARCHITECTURE_UNCLEAR,
+    WARNING_CODES.POWER_ARCHITECTURE_INCOMPLETE,
     "warning",
     "Power architecture needs clarification",
     "Document AC input → 48 V rail → 12 V loads (Jetson, router), PoE path, and backup failover. Specify DC-DC converters, fusing, and which rail the battery feeds during outage.",
-    ["power-supply", "battery", "poe-switch"]
+    ["power-supply", "battery", "poe-switch"],
   );
 
   const surgeWarning = warn(
-    WARNING_CODES.SURGE_PROTECTION_GROUNDING_NEEDED,
+    WARNING_CODES.OUTDOOR_SURGE_PROTECTION_NEEDED,
     "warning",
     "Outdoor surge protection and grounding",
     "Add surge protection on outdoor Ethernet/camera runs, proper grounding/bonding, cable glands, and strain relief. Review with a qualified installer before deployment.",
-    []
+    [],
   );
 
   const allWarnings: Warning[] = [
@@ -206,7 +196,7 @@ export function analyzeProject(_project: Project): AnalysisResult {
 
 /** Validates minimal project shape before analyze (expand with Zod later). */
 export function validateAnalyzeRequest(
-  body: unknown
+  body: unknown,
 ): { ok: true; project: Project } | { ok: false; error: string } {
   if (!body || typeof body !== "object") {
     return { ok: false, error: "Request body must be a JSON object" };

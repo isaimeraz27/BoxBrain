@@ -30,3 +30,10 @@ export type {
   TopRisk,
   VerdictConfidence,
 } from "./ai-report.js";
+
+export {
+  WARNING_CODES,
+  DEMO_EXPECTED_WARNING_CODES,
+  type WarningCode,
+  type DemoExpectedWarningCode,
+} from "../warnings/index.js";
