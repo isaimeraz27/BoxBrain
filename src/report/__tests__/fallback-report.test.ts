@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { generateFallbackReport } from "../fallback-report.js";
 import { exportDesignPacket } from "../markdown-export.js";
-import { scoreToVerdict, statusLabel } from "../verdict.js";
+import { scoreToVerdict } from "../verdict.js";
 import { WARNING_CODES } from "../../warnings/codes.js";
 import type { AnalysisResult, Project } from "../../types/index.js";
 
