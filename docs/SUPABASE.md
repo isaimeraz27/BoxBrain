@@ -26,12 +26,15 @@ Click **Run**. This creates:
 
 ## 3. Add credentials to `.env`
 
-From **Project Settings → API**:
+From **Project Settings → API** (or **API Keys** tab):
 
 ```bash
 SUPABASE_URL=https://xxxxx.supabase.co
-SUPABASE_SERVICE_ROLE_KEY=eyJ...   # service_role — server only, never in frontend
+SUPABASE_SERVICE_ROLE_KEY=sk_...   # secret key (sk) — server only, never in frontend
 ```
+
+New Supabase projects show **pk** (publishable) and **sk** (secret) instead of anon/service_role.
+Use **sk** for BoxBrain. **pk** is for the browser later (Person 1's frontend).
 
 Copy from `.env.example` and fill in values.
 
