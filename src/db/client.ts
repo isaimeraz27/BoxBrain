@@ -100,7 +100,7 @@ export function getSupabaseAdmin(): SupabaseClient<Database> | null {
 export class SupabaseNotConfiguredError extends Error {
   constructor() {
     super(
-      "Supabase is not configured. Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY in .env",
+      "Supabase not configured. Add to .env:\n  SUPABASE_URL=https://xxx.supabase.co\n  SUPABASE_SERVICE_ROLE_KEY=sk_...  (secret key from Supabase dashboard)",
     );
     this.name = "SupabaseNotConfiguredError";
   }

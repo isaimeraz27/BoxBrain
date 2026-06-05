@@ -6,7 +6,7 @@ import { runAndPersistProjectWorkflow } from "../src/db/workflow.js";
 async function main() {
   if (!isSupabaseConfigured()) {
     console.error(
-      "Supabase not configured. Add to .env:\n  SUPABASE_URL=https://xxx.supabase.co\n  SUPABASE_SERVICE_ROLE_KEY=eyJ...",
+      "Supabase not configured. Add to .env:\n  SUPABASE_URL=https://xxx.supabase.co\n  SUPABASE_SERVICE_ROLE_KEY=sk_...  (secret key from Supabase dashboard)",
     );
     process.exit(1);
   }

@@ -15,10 +15,18 @@ export type SupabaseConfig = {
   enabled: boolean;
 };
 
+function readServerKey(): string | undefined {
+  // Legacy JWT key name, or Supabase's newer secret key (sk_ / sb_secret_...)
+  return (
+    process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() ||
+    process.env.SUPABASE_SECRET_KEY?.trim()
+  );
+}
+
 export function getSupabaseConfig(): SupabaseConfig | null {
   ensureEnvLoaded();
   const url = process.env.SUPABASE_URL?.trim();
-  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+  const serviceRoleKey = readServerKey();
   if (!url || !serviceRoleKey) return null;
   return { url, serviceRoleKey, enabled: true };
 }
