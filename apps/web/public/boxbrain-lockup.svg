@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="248" height="56" viewBox="0 0 248 56" fill="none">
+  <title>BoxBrain</title>
+  <defs>
+    <linearGradient id="bb-chip" x1="4" y1="6" x2="48" y2="50" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#4f46e5"/>
+      <stop offset="1" stop-color="#6366f1"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Indigo chip + white glyph -->
+  <rect x="4" y="6" width="44" height="44" rx="12" fill="url(#bb-chip)"/>
+  <g transform="translate(4 6) scale(0.6875)">
+    <g stroke="#ffffff" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M15 19.5 L32 28 L32 45 L15 36.5 Z" fill="#ffffff" fill-opacity="0.08"/>
+      <path d="M49 19.5 L32 28 L32 45 L49 36.5 Z" fill="#ffffff" fill-opacity="0.16"/>
+      <path d="M32 11 L49 19.5 L32 28 L15 19.5 Z" fill="#ffffff" fill-opacity="0.24"/>
+    </g>
+    <g stroke="#ffffff" stroke-width="1.6" stroke-linecap="round">
+      <path d="M32 15 L24.5 19.5"/>
+      <path d="M32 15 L39.5 19.5"/>
+      <path d="M24.5 19.5 L32 24"/>
+      <path d="M39.5 19.5 L32 24"/>
+      <path d="M24.5 19.5 L39.5 19.5"/>
+    </g>
+    <g fill="#ffffff">
+      <circle cx="32" cy="15" r="2.3"/>
+      <circle cx="24.5" cy="19.5" r="2.3"/>
+      <circle cx="39.5" cy="19.5" r="2.3"/>
+      <circle cx="32" cy="24" r="2.3"/>
+    </g>
+  </g>
+
+  <!-- Wordmark: matches header (font-bold tracking-tight), two-tone brand -->
+  <text x="60" y="37"
+        font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
+        font-size="27" font-weight="800" letter-spacing="-0.6">
+    <tspan fill="#0f172a">Box</tspan><tspan fill="#4f46e5">Brain</tspan>
+  </text>
+</svg>
