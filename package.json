@@ -13,11 +13,13 @@
     "typecheck": "npm run build:core && tsc --noEmit",
     "test:fallback": "npm run build:core && tsx src/report/__tests__/fallback-report.test.ts",
     "demo:report": "npm run build:core && tsx scripts/demo-report.ts",
+    "test:db": "npm run build:core && tsx scripts/test-db.ts",
     "test": "npm test -w @boxbrain/core"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.100.1",
     "@boxbrain/core": "workspace:*",
+    "@supabase/supabase-js": "^2.86.0",
     "dotenv": "^17.4.2",
     "zod": "^4.4.3"
   },
