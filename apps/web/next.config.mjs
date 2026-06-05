@@ -10,6 +10,8 @@ const nextConfig = {
   transpilePackages: ["@boxbrain/core"],
   experimental: {
     externalDir: true,
+    // Required for Vercel: trace imports from repo root (src/, packages/core).
+    outputFileTracingRoot: path.join(__dirname, "../.."),
   },
   webpack: (config) => {
     config.resolve.extensionAlias = {
