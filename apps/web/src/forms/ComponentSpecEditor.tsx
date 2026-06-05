@@ -120,7 +120,7 @@ export default function ComponentSpecEditor({
   }
 
   return (
-    <div className="flex flex-col h-full">
+    <div className="flex flex-col">
       <div className="flex items-center justify-between mb-4">
         <div>
           <h2 className="text-lg font-semibold text-slate-100">
@@ -139,7 +139,7 @@ export default function ComponentSpecEditor({
         </button>
       </div>
 
-      <div className="flex-1 overflow-y-auto space-y-3 pr-1">
+      <div className="space-y-3 pr-1">
         {value.length === 0 ? (
           <div className="rounded-xl border border-dashed border-white/10 bg-white/[0.03] p-8 text-center text-sm text-slate-400">
             No components yet. Click “+ Add component” to start.

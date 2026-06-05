@@ -40,6 +40,8 @@ function toComponent(d: ComponentDraft): Component {
   if (d.nema_rating?.trim()) c.nema_rating = d.nema_rating.trim();
   if (d.mounting) c.mounting = d.mounting;
   if (d.source_url?.trim()) c.source_url = d.source_url.trim();
+  if (d.product_image_url?.trim()) c.product_image_url = d.product_image_url.trim();
+  if (d.mesh_url?.trim()) c.mesh_url = d.mesh_url.trim();
   if (d.extraction_confidence) c.extraction_confidence = d.extraction_confidence;
   if (d.extraction_fields_missing?.length)
     c.extraction_fields_missing = d.extraction_fields_missing;

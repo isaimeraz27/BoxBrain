@@ -34,5 +34,6 @@ export type ComponentPlacement3D = {
   height: number;
   depth: number;
   product_image_url?: string;
-  category: string;
+  mesh_url?: string;
+  category: Component["category"];
 };

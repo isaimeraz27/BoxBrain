@@ -1,6 +1,11 @@
+import dynamic from "next/dynamic";
 import type { CSSProperties } from "react";
 import type { WorkspaceProject } from "./types";
 import { MODE_META } from "./types";
+
+const AssemblyScene3D = dynamic(() => import("@/components/AssemblyScene3D"), {
+  ssr: false,
+});
 
 // Single module-level keyframes injection — Tailwind can't express 3D @keyframes.
 const VIEWPORT_KEYFRAMES = `
@@ -380,6 +385,9 @@ export default function RenderViewport({
   const status = project?.status ?? "idle";
   const modeLabel = project ? MODE_META[project.mode].label : null;
   const headerName = project ? project.name : "No build selected";
+  const assemblyProject = project?.project;
+  const showAssembly3D =
+    assemblyProject != null && assemblyProject.components.length > 0;
 
   return (
     <div className="relative flex h-full flex-col overflow-hidden bg-zinc-950 text-slate-100">
@@ -408,7 +416,7 @@ export default function RenderViewport({
           </span>
         )}
         <span className="ml-auto hidden shrink-0 rounded-full border border-white/10 bg-white/5 px-2.5 py-0.5 text-[11px] font-medium uppercase tracking-wide text-slate-400 sm:inline">
-          Concept render · preview
+          {showAssembly3D ? "3D assembly · isometric" : "Concept render · preview"}
         </span>
       </div>
 
@@ -471,25 +479,29 @@ export default function RenderViewport({
           </ToolbarButton>
         </div>
 
-        {/* Centered 3D box */}
-        <div className="absolute inset-0 grid place-items-center">
-          <div className="relative">
-            <Enclosure status={status} />
-
-            {/* Scanning line during rendering */}
-            {status === "rendering" && (
-              <div
-                className="pointer-events-none absolute left-1/2 top-1/2 -z-0 h-[260px] w-[220px] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-lg"
-                aria-hidden
-              >
-                <div
-                  className="absolute inset-x-0 h-16 bg-gradient-to-b from-transparent via-cyan-400/30 to-transparent"
-                  style={{ animation: "bb-scan 2.4s ease-in-out infinite" }}
-                />
-              </div>
-            )}
+        {showAssembly3D && assemblyProject ? (
+          <div className="absolute inset-0 z-[5] p-3 pt-2">
+            <AssemblyScene3D project={assemblyProject} />
           </div>
-        </div>
+        ) : (
+          <div className="absolute inset-0 grid place-items-center">
+            <div className="relative">
+              <Enclosure status={status} />
+
+              {status === "rendering" && (
+                <div
+                  className="pointer-events-none absolute left-1/2 top-1/2 -z-0 h-[260px] w-[220px] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-lg"
+                  aria-hidden
+                >
+                  <div
+                    className="absolute inset-x-0 h-16 bg-gradient-to-b from-transparent via-cyan-400/30 to-transparent"
+                    style={{ animation: "bb-scan 2.4s ease-in-out infinite" }}
+                  />
+                </div>
+              )}
+            </div>
+          </div>
+        )}
 
         {/* Empty state overlay */}
         {status === "idle" && (

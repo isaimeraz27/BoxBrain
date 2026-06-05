@@ -145,11 +145,13 @@ function StepDots({ step }: { step: Step }) {
 export default function ChatPanel({
   project,
   onAnalyze,
+  onDraftPreview,
   onSubmitBrief,
   onSendMessage,
 }: {
   project: WorkspaceProject;
   onAnalyze: (project: Project, summary: string) => void;
+  onDraftPreview?: (project: Project) => void;
   onSubmitBrief: (summary: string) => void;
   onSendMessage: (text: string) => void;
 }) {
@@ -161,6 +163,7 @@ export default function ChatPanel({
   const [links, setLinks] = useState<ComponentLinkDraft[]>([]);
   const [components, setComponents] = useState<ComponentDraft[]>([]);
   const [extracting, setExtracting] = useState(false);
+  const [meshBusy, setMeshBusy] = useState(false);
 
   // Concept-mode brief
   const [brief, setBrief] = useState("");
@@ -210,7 +213,54 @@ export default function ChatPanel({
           data.error ?? data.message ?? "Extract API failed — using local preview.",
         );
       } else {
-        setComponents(data.components.map(componentToDraft));
+        let drafts = data.components.map(componentToDraft);
+
+        const withImages = drafts.filter((d) => d.product_image_url?.startsWith("http"));
+        if (withImages.length > 0) {
+          setMeshBusy(true);
+          try {
+            const meshRes = await fetch("/api/mesh/batch", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ components: data.components }),
+            });
+            const meshData = (await meshRes.json()) as {
+              components?: import("../types").Component[];
+              results?: Array<{ component_id: string; result: { status: string; message?: string } }>;
+              message?: string;
+            };
+            if (meshRes.ok && meshData.components) {
+              const byId = new Map(meshData.components.map((c) => [c.id, c]));
+              drafts = drafts.map((d) => {
+                const updated = byId.get(d.id);
+                if (!updated?.mesh_url) return d;
+                return { ...d, mesh_url: updated.mesh_url };
+              });
+              const failed = meshData.results?.filter((r) => r.result.status === "error") ?? [];
+              if (failed.length > 0) {
+                setExtractError(
+                  `3D mesh: ${failed.length} failed — showing boxes for those parts. ${failed[0]?.result.message ?? ""}`,
+                );
+              }
+            } else if (!meshRes.ok) {
+              setExtractError(
+                meshData.message ??
+                  "Mesh generation unavailable — using box preview. Check ENABLE_MESH_GENERATION and MESH_API_KEY in .env.",
+              );
+            }
+          } catch {
+            setExtractError(
+              "Could not reach /api/mesh/batch — using box preview for 3D.",
+            );
+          } finally {
+            setMeshBusy(false);
+          }
+        }
+
+        setComponents(drafts);
+        onDraftPreview?.(
+          buildProject(project.id, project.name, constraints, drafts),
+        );
       }
     } catch {
       setComponents(stubExtract(validLinks));
@@ -243,9 +293,9 @@ export default function ChatPanel({
   const messages = useMemo(() => project.messages, [project.messages]);
 
   return (
-    <div className="flex h-full flex-col bg-slate-950">
+    <div className="flex h-full min-h-0 flex-col bg-slate-950">
       {/* Header */}
-      <div className="flex items-center gap-2 border-b border-white/10 px-5 py-3">
+      <div className="flex shrink-0 items-center gap-2 border-b border-white/10 px-5 py-3">
         <span className="truncate text-sm font-semibold text-slate-100">
           {project.name}
         </span>
@@ -256,7 +306,7 @@ export default function ChatPanel({
       </div>
 
       {/* Conversation */}
-      <div className="flex-1 space-y-4 overflow-y-auto px-5 py-5">
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 py-5">
         {messages.map((m) =>
           m.role === "assistant" ? (
             <AssistantBubble key={m.id}>{m.text}</AssistantBubble>
@@ -285,7 +335,12 @@ export default function ChatPanel({
                 value={links}
                 onChange={setLinks}
                 onSubmit={handleExtract}
-                busy={extracting}
+                busy={extracting || meshBusy}
+                busyLabel={
+                  meshBusy
+                    ? "Generating 3D meshes (Meshy)…"
+                    : "Extracting specs…"
+                }
               />
             )}
             {step === "specs" && (
@@ -341,7 +396,7 @@ export default function ChatPanel({
       </div>
 
       {/* Composer */}
-      <div className="border-t border-white/10 p-3">
+      <div className="shrink-0 border-t border-white/10 p-3">
         <div className="flex items-end gap-2">
           <textarea
             value={composer}

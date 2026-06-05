@@ -230,5 +230,9 @@ export function sanitizeExtractedComponent(
     delete base.product_image_url;
   }
 
+  if (typeof base.mesh_url === "string" && !base.mesh_url.startsWith("http")) {
+    delete base.mesh_url;
+  }
+
   return base;
 }

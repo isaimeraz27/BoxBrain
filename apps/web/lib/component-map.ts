@@ -39,6 +39,8 @@ export function componentToDraft(c: Component): ComponentDraft {
     ports: c.ports,
     notes: c.notes,
     source_url: c.source_url,
+    product_image_url: c.product_image_url,
+    mesh_url: c.mesh_url,
     extraction_confidence: c.extraction_confidence,
     extraction_fields_missing: c.extraction_fields_missing,
   };

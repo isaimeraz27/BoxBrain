@@ -1,5 +1,19 @@
 export { fetchPage, type FetchedPage } from "./fetch-page.js";
-export { extractImageCandidates } from "./extract-images.js";
+export {
+  extractImageCandidates,
+  extractImageCatalog,
+  type ImageCandidate,
+  type ImageCandidateSource,
+} from "./extract-images.js";
+export {
+  generateMeshFromImage,
+  meshPipelineConfigFromEnv,
+  type MeshPipelineInput,
+  type MeshPipelineResult,
+  type MeshPipelineStatus,
+} from "./mesh-pipeline.js";
+export { generateMeshesForComponents, type MeshBatchItem } from "./mesh-batch.js";
+export { extractJsonLdImages } from "./parse-page-content.js";
 export {
   extractFromUrl,
   extractComponentFromPage,

@@ -245,17 +245,20 @@ export default function App() {
         onNew={handleNew}
       />
       {activeProject ? (
-        <div className="grid min-w-0 flex-1 grid-cols-1 lg:grid-cols-2">
-          <div className="min-w-0 border-r border-white/10">
+        <div className="grid min-h-0 min-w-0 flex-1 grid-cols-1 lg:grid-cols-2">
+          <div className="flex min-h-0 min-w-0 flex-col border-r border-white/10">
             <ChatPanel
               key={activeProject.id}
               project={activeProject}
               onAnalyze={handleAnalyze}
+              onDraftPreview={(draft) =>
+                patchProject(activeProject.id, { project: draft })
+              }
               onSubmitBrief={handleSubmitBrief}
               onSendMessage={handleSendMessage}
             />
           </div>
-          <div className="hidden min-w-0 lg:block">
+          <div className="hidden min-h-0 min-w-0 lg:block">
             {showDashboard && activeProject.result ? (
               <ResultPanel
                 result={activeProject.result}

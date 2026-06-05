@@ -1,11 +1,13 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { ComponentSchema, type Component } from "@boxbrain/core";
 import type { FetchedPage } from "./fetch-page.js";
-import { extractImageCandidates } from "./extract-images.js";
+import { extractImageCatalog, type ImageCandidate } from "./extract-images.js";
 import {
+  extractJsonLdImages,
   formatParsedContentForPrompt,
   parsePageContent,
 } from "./parse-page-content.js";
+import { enrichExtractedComponent } from "./enrich-component.js";
 import { sanitizeExtractedComponent } from "./sanitize-extracted.js";
 
 function parseJsonFromModelText(text: string): unknown {
@@ -24,7 +26,8 @@ export type ExtractLinkInput = {
 
 export type ExtractLinkResult = {
   component: Component;
-  image_candidates: string[];
+  /** Ranked product images from page markup + JSON-LD (for mesh pipeline / picker UI). */
+  image_candidates: ImageCandidate[];
   page_title: string;
   final_url: string;
 };
@@ -43,7 +46,7 @@ function buildExtractionPrompt(input: {
   url: string;
   structuredContent: string;
   plainText: string;
-  imageUrls: string[];
+  imageCandidates: ImageCandidate[];
   quantity: number;
 }): string {
   return `Extract hardware product specifications for BoxBrain assembly review.
@@ -52,7 +55,7 @@ Product URL: ${input.url}
 Quantity requested: ${input.quantity}
 
 Candidate product images (pick the best one for product_image_url, or omit if unsure):
-${input.imageUrls.map((u, i) => `${i + 1}. ${u}`).join("\n")}
+${input.imageCandidates.map((c, i) => `${i + 1}. [${c.source} score=${c.score}] ${c.url}`).join("\n")}
 
 Structured content parsed from the product page (tables, JSON-LD, specs — prefer this):
 ---
@@ -71,9 +74,10 @@ Rules:
 - dimensions_mm are required: width, height, depth in millimeters from specs (e.g. "159mm x 155mm x 57mm" → width 159, height 155, depth 57). Convert inches if needed.
 - Omit optional nested fields entirely when unknown — never use null.
 - extraction_confidence must be exactly one of: "high", "medium", "low" (not a number).
-- Do NOT invent operating_temp_c, certifications, or power values — omit unknown fields.
+- Fill every field you can find on the page: typical_power_w, max_power_w, input_voltage, operating_temp_c, ip_rating, weight_kg, port_count, poe_*, ports (string array), mounting.
+- Do NOT invent values not supported by the page text — omit unknown fields.
 - For power_supply: output_power_w is rated DC output watts; max_power_w is often self-consumption only.
-- List unknown required fields in extraction_fields_missing.
+- List still-unknown important fields in extraction_fields_missing.
 - category must be one of: compute, camera, router, switch, battery, power_supply, fan, sensor, relay, enclosure, other.
 - Use category "enclosure" ONLY when the product itself is a box, cabinet, or housing. Cameras, computers, switches, PSUs, etc. are components that go inside an enclosure — classify them by what they are (e.g. axis.com dome cameras → camera, Jetson/NUC → compute).`;
 }
@@ -83,9 +87,10 @@ export async function extractComponentFromPage(
   input: ExtractLinkInput,
   config: { apiKey: string; model: string; maxTokens: number },
 ): Promise<ExtractLinkResult> {
-  const image_candidates = extractImageCandidates(page.html, page.finalUrl);
   const quantity = input.quantity ?? 1;
   const parsedContent = parsePageContent(page.html, page.title);
+  const jsonLdImages = extractJsonLdImages(parsedContent.json_ld);
+  const image_candidates = extractImageCatalog(page.html, page.finalUrl, jsonLdImages);
   const structuredContent = formatParsedContentForPrompt(parsedContent);
 
   const client = new Anthropic({ apiKey: config.apiKey });
@@ -100,7 +105,7 @@ export async function extractComponentFromPage(
           url: page.finalUrl,
           structuredContent,
           plainText: input.page_text ?? page.text,
-          imageUrls: image_candidates,
+          imageCandidates: image_candidates,
           quantity,
         }),
       },
@@ -128,7 +133,17 @@ export async function extractComponentFromPage(
     );
   }
 
-  const component: Component = parsed.data;
+  let component: Component = parsed.data;
+
+  component = await enrichExtractedComponent(
+    component,
+    {
+      url: page.finalUrl,
+      pageTitle: page.title,
+      structuredContent,
+    },
+    config,
+  );
 
   return {
     component,

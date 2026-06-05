@@ -74,6 +74,8 @@ export const ComponentSchema = z.object({
   source_url: z.string().optional(),
   /** Primary product photo from the source page (for 3D texture preview). */
   product_image_url: z.string().optional(),
+  /** GLB mesh URL from image-to-3D pipeline (Replicate/Meshy/Tripo); optional. */
+  mesh_url: z.string().optional(),
   extraction_confidence: z.enum(["high", "medium", "low"]).optional(),
   extraction_fields_missing: z.array(z.string()).optional(),
 });

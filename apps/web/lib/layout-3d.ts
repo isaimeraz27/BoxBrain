@@ -19,9 +19,9 @@ export function computeComponentPlacements(
   const shelfY = -height_mm / 2 + GAP_MM;
 
   for (const c of project.components) {
-    const w = c.dimensions_mm.width;
-    const h = c.dimensions_mm.height;
-    const d = c.dimensions_mm.depth;
+    const w = Math.max(c.dimensions_mm.width, 1);
+    const h = Math.max(c.dimensions_mm.height, 1);
+    const d = Math.max(c.dimensions_mm.depth, 1);
 
     if (cursorX + w > width_mm / 2 - GAP_MM) {
       cursorX = -width_mm / 2 + GAP_MM;
@@ -49,6 +49,7 @@ export function computeComponentPlacements(
       height: h * MM_TO_SCENE,
       depth: d * MM_TO_SCENE,
       product_image_url: c.product_image_url,
+      mesh_url: c.mesh_url,
       category: c.category,
     });
 
@@ -87,4 +88,10 @@ export function categoryColor(category: Component["category"]): string {
 
 export function proxyImageUrl(url: string): string {
   return `/api/proxy-image?url=${encodeURIComponent(url)}`;
+}
+
+/** Route external GLB through same-origin proxy for useGLTF. */
+export function proxyMeshUrl(url: string): string {
+  if (url.startsWith("/")) return url;
+  return `/api/proxy-mesh?url=${encodeURIComponent(url)}`;
 }

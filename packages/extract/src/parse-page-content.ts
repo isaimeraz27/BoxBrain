@@ -60,6 +60,67 @@ function flattenJsonLd(node: unknown): unknown[] {
   return [node];
 }
 
+function collectImageUrlsFromValue(value: unknown, out: string[]): void {
+  if (!value) return;
+  if (typeof value === "string") {
+    if (/^https?:\/\//i.test(value) || value.startsWith("//")) {
+      const normalized = value.startsWith("//") ? `https:${value}` : value;
+      if (/\.(jpg|jpeg|png|webp|gif)(\?|$)/i.test(normalized) || /image/i.test(normalized)) {
+        out.push(normalized);
+      }
+    }
+    return;
+  }
+  if (Array.isArray(value)) {
+    for (const item of value) collectImageUrlsFromValue(item, out);
+    return;
+  }
+  if (typeof value === "object" && value !== null) {
+    const record = value as Record<string, unknown>;
+    if (typeof record.url === "string") {
+      collectImageUrlsFromValue(record.url, out);
+    }
+    if (typeof record.contentUrl === "string") {
+      collectImageUrlsFromValue(record.contentUrl, out);
+    }
+    for (const key of ["image", "photo", "thumbnail", "thumbnailUrl", "logo"]) {
+      if (key in record) {
+        collectImageUrlsFromValue(record[key], out);
+      }
+    }
+  }
+}
+
+/** Product image URLs from JSON-LD Product / ImageObject nodes. */
+export function extractJsonLdImages(jsonLd: unknown[]): string[] {
+  const urls: string[] = [];
+  const seen = new Set<string>();
+
+  for (const node of jsonLd) {
+    if (!node || typeof node !== "object") continue;
+    const record = node as Record<string, unknown>;
+    const type = record["@type"];
+    const types = Array.isArray(type) ? type : type ? [type] : [];
+    const isProductish = types.some(
+      (t) =>
+        typeof t === "string" &&
+        /Product|IndividualProduct|HardwareProduct|Offer/i.test(t),
+    );
+    if (isProductish || "image" in record || "photo" in record) {
+      collectImageUrlsFromValue(record.image ?? record.photo, urls);
+    }
+    if (types.some((t) => typeof t === "string" && /ImageObject/i.test(t))) {
+      collectImageUrlsFromValue(record, urls);
+    }
+  }
+
+  return urls.filter((u) => {
+    if (seen.has(u)) return false;
+    seen.add(u);
+    return true;
+  });
+}
+
 function extractInlineSpecs(html: string): { label: string; value: string }[] {
   const decoded = decodeHtmlEntities(html);
   const specs: { label: string; value: string }[] = [];

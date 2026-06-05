@@ -63,6 +63,7 @@ export type Component = {
   notes?: string[];
   source_url?: string;
   product_image_url?: string;
+  mesh_url?: string;
   extraction_confidence?: "high" | "medium" | "low";
   extraction_fields_missing?: string[];
 };

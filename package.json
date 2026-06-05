@@ -9,8 +9,9 @@
     "apps/*"
   ],
   "overrides": {
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "react": "^19.2.7",
+    "react-dom": "^19.2.7",
+    "@types/three": "^0.184.0"
   },
   "scripts": {
     "build:core": "npm run build -w @boxbrain/core",

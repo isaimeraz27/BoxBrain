@@ -1,5 +1,9 @@
 import { type Component } from "@boxbrain/core";
-import { extractLinksBatch, type ExtractLinkInput } from "@boxbrain/extract";
+import {
+  extractLinksBatch,
+  type ExtractLinkInput,
+  type ImageCandidate,
+} from "@boxbrain/extract";
 import { getAnthropicConfig } from "../ai/config.js";
 
 export type ExtractLink = {
@@ -17,6 +21,7 @@ export type ExtractionMeta = {
   confidence: "high" | "medium" | "low";
   fields_missing: string[];
   validation_errors: string[];
+  image_candidates?: ImageCandidate[];
 };
 
 export type ExtractResult = {
@@ -105,6 +110,7 @@ export async function handleExtract(body: unknown): Promise<ExtractResult> {
         confidence: c.extraction_confidence ?? "low",
         fields_missing: c.extraction_fields_missing ?? [],
         validation_errors: [],
+        image_candidates: e.result.image_candidates,
       };
     }
     return {

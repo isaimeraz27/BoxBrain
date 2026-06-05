@@ -19,11 +19,13 @@ export default function ComponentLinksForm({
   onChange,
   onSubmit,
   busy,
+  busyLabel = "Extracting…",
 }: {
   value: ComponentLinkDraft[];
   onChange: (next: ComponentLinkDraft[]) => void;
   onSubmit: () => void;
   busy?: boolean;
+  busyLabel?: string;
 }) {
   const [openSpecs, setOpenSpecs] = useState<Record<string, boolean>>({});
 
@@ -165,7 +167,7 @@ export default function ComponentLinksForm({
                 className="h-4 w-4 rounded-full border-2 border-white/30 border-t-white animate-spin"
                 aria-hidden="true"
               />
-              Extracting…
+              {busyLabel}
             </>
           ) : (
             "Extract specs"
