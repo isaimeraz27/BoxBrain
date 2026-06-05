@@ -1,9 +1,13 @@
+/**
+ * Backup fixture: outdoor LPR pedestal (dev, CI, emergency demo fallback).
+ * Live product demo uses product links → POST /api/extract — see AI Hackathon Ideas.md.
+ */
 import type { Project } from "../schemas/project.js";
 import { demoComponents } from "./demo-components.js";
 
-const demoProjectBase = {
-  id: "demo-lpr-pedestal",
-  name: "Outdoor LPR Pedestal",
+const backupLprProjectBase = {
+  id: "backup-lpr-pedestal",
+  name: "Outdoor LPR Pedestal (backup fixture)",
   enclosure: {
     width_mm: 400,
     height_mm: 600,
@@ -27,9 +31,14 @@ const demoProjectBase = {
   },
 };
 
-export function getDemoProject(): Project {
+export function getBackupDemoProject(): Project {
   return {
-    ...demoProjectBase,
+    ...backupLprProjectBase,
     components: demoComponents.map((c) => ({ ...c })),
   };
+}
+
+/** @deprecated Use getBackupDemoProject — kept for tests */
+export function getDemoProject(): Project {
+  return getBackupDemoProject();
 }

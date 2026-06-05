@@ -1,6 +1,10 @@
 export { analyze } from "./analyze.js";
 
-export { getDemoProject, demoComponents } from "./seed/index.js";
+export {
+  getBackupDemoProject,
+  getDemoProject,
+  demoComponents,
+} from "./seed/index.js";
 
 export {
   ComponentCategorySchema,

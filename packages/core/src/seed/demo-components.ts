@@ -1,3 +1,7 @@
+/**
+ * Hard-coded LPR components for backup fixture / unit tests only.
+ * Production path: AI extraction from user product URLs.
+ */
 import type { Component } from "../schemas/component.js";
 
 export const demoComponents: Component[] = [

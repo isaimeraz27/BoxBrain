@@ -72,6 +72,8 @@ export const ComponentSchema = z.object({
   ports: z.array(z.string()).optional(),
   notes: z.array(z.string()).optional(),
   source_url: z.string().optional(),
+  extraction_confidence: z.enum(["high", "medium", "low"]).optional(),
+  extraction_fields_missing: z.array(z.string()).optional(),
 });
 
 export type Component = z.infer<typeof ComponentSchema>;

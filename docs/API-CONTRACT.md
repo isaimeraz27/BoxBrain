@@ -1,42 +1,65 @@
 # BoxBrain API & integration contract
 
-**Source of truth** for Person 1 (frontend), Person 2 (rules/core), and Person 3 (AI/report). Update this file when endpoints or payloads change — the hackathon spec in `AI Hackathon Ideas.md` links here.
+**Source of truth** for Person 1 (frontend), Person 2 (rules/core), and Person 3 (AI extraction + report). Update this file when endpoints or payloads change — `AI Hackathon Ideas.md` links here.
+
+## Product pipeline
+
+```text
+POST /api/extract   →  Component[] from user links (AI)
+POST /api/analyze   →  AnalysisResult from Project (deterministic)
+POST /api/report    →  narrative + markdown (AI, grounded in result)
+```
+
+**Live demo:** kiosk (or user) product links → extract → analyze → report.  
+**Not the live demo:** `GET /api/demo/backup` (hard-coded LPR fixture for tests/fallback).
 
 ## Deployment target
 
 | Layer | Platform | Owner |
 |-------|----------|--------|
 | Web app + API routes | **Vercel** (Next.js App Router) | Person 1 |
-| Deterministic analysis | **`@boxbrain/core`** npm workspace package | Person 2 |
-| AI narrative + export | Vercel serverless + OpenAI | Person 3 |
-| Optional persistence | **Supabase** (Postgres) | Person 1 (schema), all (consumers) |
-
-Person 2 does **not** need Supabase for rules to work. The frontend can call analyze in-process on Vercel or via API. Supabase stores projects for save/load demo.
+| Deterministic analysis | **`@boxbrain/core`** | Person 2 |
+| Link → spec extraction + report prose | OpenAI on Vercel | Person 3 |
+| Project persistence | **Supabase** (Postgres JSONB) | Person 1 |
 
 ## Shared types
 
-Import from `@boxbrain/core` (monorepo path `packages/core`):
+Import from `@boxbrain/core`:
 
-- `Project` — request body for analyze
-- `AnalysisResult` — response from deterministic analyze
-- `analyze(project)` — pure function, no network
-- `getDemoProject()` — hackathon demo seed
+| Symbol | Use |
+|--------|-----|
+| `Component`, `Project`, `AnalysisResult` | API bodies |
+| `ComponentSchema`, `ProjectSchema` | Validate extract + analyze inputs |
+| `analyze(project)` | Deterministic analysis |
+| `getBackupDemoProject()` | Dev/fallback/CI only (LPR fixture) |
 
-Zod schemas: `ProjectSchema`, `AnalysisResultSchema` for validation at API boundaries.
+Optional on `Component` after extraction:
+
+- `extraction_confidence`: `"high" \| "medium" \| "low"`
+- `extraction_fields_missing`: `string[]`
+- `source_url`: original link
+
+---
 
 ## HTTP API (Person 1 implements in `apps/web`)
 
-Base URL: same origin in production (`https://<vercel-app>/api/...`).
+Base URL: same origin (`https://<vercel-app>/api/...`).
 
-### `POST /api/analyze`
+### `POST /api/extract` (Person 3) — **primary input path**
 
-Runs **only** deterministic rules. No OpenAI.
+Turns product URLs into validated `Component` rows.
 
 **Request**
 
 ```json
 {
-  "project": { "...": "Project object" }
+  "links": [
+    { "url": "https://vendor.example/nuc-13", "quantity": 1 },
+    { "url": "https://vendor.example/poe-switch", "quantity": 1 }
+  ],
+  "page_text_by_url": {
+    "https://vendor.example/nuc-13": "optional: pre-fetched HTML or user-pasted specs"
+  }
 }
 ```
 
@@ -44,7 +67,55 @@ Runs **only** deterministic rules. No OpenAI.
 
 ```json
 {
-  "result": { "...": "AnalysisResult object" }
+  "components": [ { "...": "Component" } ],
+  "extractions": [
+    {
+      "url": "https://vendor.example/nuc-13",
+      "confidence": "medium",
+      "fields_missing": ["operating_temp_c", "weight_kg"],
+      "validation_errors": []
+    }
+  ]
+}
+```
+
+**Response `207` or `200` with partial** (optional): some links failed; return `failed: [{ url, error }]`.
+
+**Implementation notes (Person 3)**
+
+1. Fetch page text server-side when possible (respect robots/timeouts).
+2. Call OpenAI with structured output → `Component` shape.
+3. Run `ComponentSchema.safeParse` per component; return validation errors to UI.
+4. Never invent required numeric fields — omit and list in `fields_missing`.
+
+**Person 1 UI:** show per-link status (extracting / ok / needs manual edit), editable spec table before Analyze.
+
+---
+
+### `POST /api/analyze` (Person 2 logic via core)
+
+Deterministic only. No OpenAI.
+
+**Request**
+
+```json
+{
+  "project": {
+    "id": "user-project-1",
+    "name": "Indoor Edge AI Kiosk",
+    "enclosure": { "...": "..." },
+    "environment": { "...": "..." },
+    "requirements": { "...": "..." },
+    "components": [ { "...": "from /api/extract or manual edits" } ]
+  }
+}
+```
+
+**Response `200`**
+
+```json
+{
+  "result": { "...": "AnalysisResult" }
 }
 ```
 
@@ -53,11 +124,9 @@ Runs **only** deterministic rules. No OpenAI.
 ```json
 {
   "error": "validation_failed",
-  "details": [ { "path": ["enclosure", "width_mm"], "message": "..." } ]
+  "details": [ { "path": ["components", 0, "dimensions_mm"], "message": "..." } ]
 }
 ```
-
-**Implementation sketch (Person 1)**
 
 ```ts
 import { analyze, ProjectSchema } from "@boxbrain/core";
@@ -66,39 +135,20 @@ export async function POST(req: Request) {
   const body = await req.json();
   const parsed = ProjectSchema.safeParse(body.project);
   if (!parsed.success) {
-    return Response.json({ error: "validation_failed", details: parsed.error.issues }, { status: 400 });
+    return Response.json(
+      { error: "validation_failed", details: parsed.error.issues },
+      { status: 400 },
+    );
   }
   return Response.json({ result: analyze(parsed.data) });
 }
 ```
 
-### `GET /api/demo`
-
-Returns the seeded LPR pedestal project + analysis (no DB).
-
-**Response `200`**
-
-```json
-{
-  "project": { "...": "Project" },
-  "result": { "...": "AnalysisResult" }
-}
-```
-
-**Implementation**
-
-```ts
-import { analyze, getDemoProject } from "@boxbrain/core";
-
-export async function GET() {
-  const project = getDemoProject();
-  return Response.json({ project, result: analyze(project) });
-}
-```
+---
 
 ### `POST /api/report` (Person 3)
 
-AI layer on top of deterministic output. **Must not recalculate** power/PoE/battery/score.
+Narrative layer. **Must not recalculate** power/PoE/battery/score.
 
 **Request**
 
@@ -124,7 +174,34 @@ AI layer on top of deterministic output. **Must not recalculate** power/PoE/batt
 }
 ```
 
-Person 3 prompt: pass `project` + `result` JSON; instruct model not to invent specs or override numbers.
+---
+
+### `GET /api/demo/backup` (dev & emergency fallback only)
+
+Returns LPR seed fixture — **not** the primary demo story.
+
+**Response `200`**
+
+```json
+{
+  "project": { "...": "Project" },
+  "result": { "...": "AnalysisResult" },
+  "meta": { "fixture": "backup-lpr-pedestal", "for": "ci_and_fallback_only" }
+}
+```
+
+```ts
+import { analyze, getBackupDemoProject } from "@boxbrain/core";
+
+export async function GET() {
+  const project = getBackupDemoProject();
+  return Response.json({
+    project,
+    result: analyze(project),
+    meta: { fixture: "backup-lpr-pedestal", for: "ci_and_fallback_only" },
+  });
+}
+```
 
 ### `GET /api/health`
 
@@ -132,75 +209,66 @@ Person 3 prompt: pass `project` + `result` JSON; instruct model not to invent sp
 { "ok": true, "version": "0.1.0" }
 ```
 
-## Supabase schema (optional hackathon)
+---
 
-Person 1 creates tables; Person 2/3 read/write via API only.
+## Supabase schema
 
 ```sql
--- projects: one row per user project
 create table projects (
   id uuid primary key default gen_random_uuid(),
   user_id uuid references auth.users(id),
   name text not null,
-  payload jsonb not null, -- Project JSON
+  payload jsonb not null, -- Project JSON (enclosure, env, requirements)
+  component_links jsonb,  -- [{ url, quantity }] before extraction
   created_at timestamptz default now(),
   updated_at timestamptz default now()
 );
 
--- analysis_snapshots: cache last analyze result
 create table analysis_snapshots (
   id uuid primary key default gen_random_uuid(),
   project_id uuid references projects(id) on delete cascade,
-  result jsonb not null, -- AnalysisResult JSON
+  result jsonb not null,
   created_at timestamptz default now()
 );
 ```
 
-Frontend flow:
+**Frontend flow (production)**
 
-1. Load demo → `GET /api/demo` (no Supabase).
-2. User edits → `POST /api/analyze` on each Analyze click (or debounced).
-3. Save project → upsert `projects.payload`.
-4. Generate report → `POST /api/report` with latest `project` + `result`.
+1. User creates project constraints → save `projects.payload` + `component_links`.
+2. User pastes links → `POST /api/extract` → merge into `payload.components` → save.
+3. User edits specs in UI → save.
+4. `POST /api/analyze` → show dashboard; optional snapshot row.
+5. `POST /api/report` → export tab.
 
-Row Level Security: enable when auth exists; hackathon can use service role server-side only.
+**Frontend flow (fallback)**
 
-## Frontend integration checklist
+- `GET /api/demo/backup` only when demonstrating without network or extract is down.
 
-- [ ] Add `@boxbrain/core` as workspace dependency in `apps/web/package.json`
-- [ ] Implement routes above (copy from this doc)
-- [ ] TypeScript: import types from `@boxbrain/core` for form state
-- [ ] UI binds to `result.buildability_score`, `result.summary.status`, `result.all_warnings`, `result.layout.zones`
-- [ ] Status badge map: `good` | `caution` | `high_risk` | `not_recommended`
-- [ ] Do not duplicate formulas in the frontend — always use API or `analyze()` import
+---
 
-## Person 2 responsibilities
+## Frontend checklist
 
-- Keep `packages/core` stable: breaking changes require updating this doc + notifying team
-- Export `output_power_w` on `Component` for PSU sizing (not `max_power_w` self-draw)
-- Publish warning codes via `WARNING_CODES` / `WarningCodes`
+- [ ] Link input (multi-row URL + quantity)
+- [ ] Call `/api/extract` per batch; show confidence + missing fields
+- [ ] Editable spec table bound to `Component`
+- [ ] `POST /api/analyze` on Analyze
+- [ ] `POST /api/report` on Export
+- [ ] `@boxbrain/core` types in forms — no duplicated formulas
+- [ ] Do **not** ship hard-coded demo as the default landing experience
 
-## Person 3 responsibilities
+## Ownership
 
-- Consume `POST /api/analyze` output or call `analyze()` in the report route
-- Never invent dimensions, temps, or scores
-- Markdown export uses deterministic `result` + AI prose
-
-## Monorepo layout (recommended)
-
-```
-BoxBrain/
-  apps/web/          # Next.js → Vercel
-  packages/core/     # @boxbrain/core
-  docs/
-    API-CONTRACT.md  # this file
-  AI Hackathon Ideas.md
-```
-
-Root `package.json` workspaces: `["apps/*", "packages/*"]`.
+| Endpoint | Owner |
+|----------|--------|
+| `/api/extract` | Person 3 |
+| `/api/analyze` | Person 2 (`@boxbrain/core`) |
+| `/api/report` | Person 3 |
+| `/api/demo/backup` | Person 1 (thin wrapper) |
+| UI + Supabase | Person 1 |
 
 ## Changelog
 
 | Date | Change |
 |------|--------|
-| 2026-06-04 | Initial contract; `output_power_w`; demo score targets `high_risk` band |
+| 2026-06-04 | Initial contract |
+| 2026-06-04 | Added `POST /api/extract`; primary demo = link pipeline; LPR → `/api/demo/backup` |

@@ -1,8 +1,36 @@
-# BoxBrain — Product Context for Hackathon Build
+# BoxBrain — Product Context
 
 ## One-liner
 
 **BoxBrain turns hardware product links and enclosure constraints into a buildability report, compatibility check, wiring guidance, and concept layout before you waste time in CAD.**
+
+## How the product actually works (read this first)
+
+BoxBrain is **not** a hard-coded demo catalog. The real product path is:
+
+```text
+User pastes product URLs (+ quantities)
+        ↓
+AI extracts structured Component specs from each link (dimensions, power, PoE, temps, etc.)
+        ↓
+Zod validation + confidence / missing-field flags
+        ↓
+Deterministic rules engine (@boxbrain/core) — math only, no hallucination
+        ↓
+AI writes the design-review narrative + export packet from facts + analysis JSON
+```
+
+| Stage | Technology | Owner |
+|-------|------------|--------|
+| Spec extraction from links | OpenAI + structured JSON (+ optional page fetch) | Person 3 |
+| Validation & compatibility math | `@boxbrain/core` | Person 2 |
+| UI, persistence, API routes | Next.js on Vercel + Supabase | Person 1 |
+
+**Hard-coded seed projects** (in `packages/core/src/seed/`) exist only for **automated tests and offline dev** — not for the live demo judges see.
+
+The live demo “aha”:
+
+> “I pasted links to real parts I want to buy, BoxBrain extracted the specs, ran the checks, and caught problems before I opened CAD.”
 
 ## Product thesis
 
@@ -21,9 +49,25 @@ Before opening CAD or ordering parts, they need to know:
 
 Existing engineering tools are powerful but too heavy for quick first-pass feasibility. BoxBrain is a **pre-CAD hardware assembly design-review copilot**.
 
-This hackathon version should prove the core “aha” moment:
+---
 
-> “I pasted my parts and enclosure constraints, and BoxBrain found problems before I built the wrong thing.”
+## System architecture
+
+```mermaid
+flowchart LR
+  A[User: project + enclosure + links] --> B[POST /api/extract]
+  B --> C[AI: Component JSON per URL]
+  C --> D[ComponentSchema.validate]
+  D --> E[POST /api/analyze]
+  E --> F[@boxbrain/core rules]
+  F --> G[AnalysisResult]
+  G --> H[POST /api/report]
+  H --> I[AI: narrative + markdown export]
+  G --> J[Dashboard UI]
+  C --> J
+```
+
+**Trust model:** AI may *propose* specs from datasheets and marketing pages; the rules engine only *calculates* from structured fields. Anything not extracted is `null`/missing and surfaces as warnings — never silently guessed in math.
 
 ---
 
@@ -82,11 +126,13 @@ Initial target users:
 - Networking / telecom field installers
 - Smart infrastructure and kiosk builders
 
-The first demo use case:
+**Primary demo use case** (what we show live):
 
-> Outdoor LPR pedestal with cameras, NVIDIA Jetson, router, PoE switch, backup battery, power supply, and enclosure.
+> **Indoor Edge AI retail kiosk** — mini PC / NUC, touch display, receipt printer, PoE camera, PoE switch, UPS, and a compact wall-mount enclosure. User pastes **real product links** for each part.
 
-However, the product should not be limited to outdoor enclosures long term. The broader category is:
+**Backup demo** (if link extraction fails in the room): pre-built fixture only — see [Backup demo: Outdoor LPR pedestal](#backup-demo-outdoor-lpr-pedestal-dev--fallback-only).
+
+Broader category long term:
 
 > Off-the-shelf hardware assembly feasibility and design review.
 
@@ -106,43 +152,48 @@ User enters:
 - Desired battery backup runtime
 - Notes about mounting, airflow, or field service needs
 
-Example:
+Example (primary demo):
 
 ```text
-Project: Outdoor LPR Pedestal
-Enclosure: 600mm H x 400mm W x 250mm D
-Environment: Outdoor
-Ambient range: -10°C to 45°C
-Desired backup runtime: 4 hours
-Notes: Needs two LPR cameras, edge AI compute, cellular router, PoE switch, and battery backup.
+Project: Indoor Edge AI Kiosk
+Enclosure: 500mm H x 400mm W x 200mm D (wall-mount box)
+Environment: Indoor retail
+Ambient range: 10°C to 35°C
+Desired backup runtime: 30 minutes (UPS ride-through)
+Notes: Customer-facing kiosk — needs display, printer, one PoE camera, wired LAN.
 ```
 
-### Step 2 — Add components
+### Step 2 — Add components (product links)
 
-User can add components by:
+**Primary input:** one or more **product page URLs** per line, with optional quantity.
 
-- Pasting a product link
-- Pasting raw specs
-- Selecting from demo sample components
+```text
+https://vendor.example/mini-pc-12th-gen          x1
+https://vendor.example/elo-15-touch-open-frame   x1
+https://vendor.example/star-tsp143iii-printer    x1
+https://vendor.example/axis-poe-dome-camera        x1
+https://vendor.example/netgear-gs108pp-poe         x1
+https://vendor.example/apc-ups-425va             x1
+```
 
-For the hackathon, sample components are acceptable and encouraged.
+**`POST /api/extract`** (Person 3) returns a `Component[]` per link:
 
-Example components:
+- Parsed from page text the model can see (fetch HTML/PDF snippet or user-pasted spec block as fallback)
+- Validated with `ComponentSchema`
+- Per-link `confidence`, `fields_missing`, `source_url` preserved
 
-- NVIDIA Jetson Orin Nano
-- 2x LPR PoE cameras
-- Industrial LTE/5G router
-- 4-port PoE switch
-- 12V battery backup / UPS
-- 48V power supply
-- Outdoor enclosure
-- Cooling fan
+**Secondary inputs** (when a link is thin):
 
-### Step 3 — Analyze
+- User pastes a spec table or datasheet excerpt for that row
+- User manually edits extracted fields in the UI before Analyze
 
-System performs deterministic checks first.
+**Not the primary demo path:** picking from a hard-coded component library. Seeds in the repo are for **tests and fallback only**.
 
-The AI should explain results, but it should not invent calculations. The backend/rules engine should calculate:
+### Step 3 — Analyze (deterministic)
+
+Rules engine runs on the **extracted** `Project.components` — same checks regardless of whether specs came from AI or manual edit.
+
+The AI narrative layer must **not** invent calculations. `@boxbrain/core` calculates:
 
 - Total power draw
 - PoE load
@@ -185,32 +236,34 @@ Export a Markdown/PDF-style design review packet with:
 
 ---
 
-## MVP scope for 4–5 hour hackathon
+## MVP scope (working product)
 
-The MVP must be demoable, not perfect.
+The MVP must be demoable with **real links**, not a canned parts list.
 
 ### Must-have
 
-- Project input form
-- Component list using seeded components
-- Enclosure dimension input
-- Power budget calculation
-- PoE budget calculation
-- Battery runtime calculation
-- Temperature compatibility check
-- Simple buildability score
-- AI-generated design review summary
-- Basic internal layout visualization using boxes/SVG/HTML/CSS
-- Clear warnings and recommendations
+- Project input form (enclosure, environment, requirements)
+- **Multi-link input UI** — paste URLs, show extraction progress per link
+- **`POST /api/extract`** — AI → structured `Component[]` + confidence / missing fields
+- User can **review and edit** extracted specs before analyze
+- **`POST /api/analyze`** — deterministic power, PoE, battery/UPS, fit, thermal, environment
+- Buildability score + warning cards with stable `code`s
+- AI design-review summary grounded in `AnalysisResult` (no math hallucination)
+- Basic layout visualization (SVG / boxes)
+- Supabase save/load of `Project` (links + extracted components)
 
 ### Nice-to-have
 
-- Paste product link and AI attempts spec extraction
+- Fetch product page server-side before extraction (better than URL-only)
 - Export Markdown design packet
-- Drag-and-drop layout
-- Save/load demo project
-- External product render mockup
-- “Ask BoxBrain” chat for follow-up questions
+- Drag-and-drop layout editor
+- “Ask BoxBrain” follow-up chat
+- Pre-filled example links for kiosk demo (still runs through extract pipeline)
+
+### Dev / fallback only (not the live story)
+
+- `GET /api/demo/backup` — returns LPR fixture from `@boxbrain/core` seed for CI and emergency demo
+- Unit tests use seed fixtures; judges should see link → extract → analyze
 
 ### Do not build
 
@@ -230,15 +283,15 @@ Parallel work only stays aligned if everyone uses the same **API contract** and 
 
 | Artifact | Purpose |
 |----------|---------|
-| [`docs/API-CONTRACT.md`](docs/API-CONTRACT.md) | **Source of truth** for `/api/analyze`, `/api/demo`, `/api/report`, Supabase tables, and who owns what |
-| `packages/core` (`@boxbrain/core`) | Person 2: Zod types, `analyze(project)`, `getDemoProject()`, warning codes |
+| [`docs/API-CONTRACT.md`](docs/API-CONTRACT.md) | **Source of truth** for `/api/extract`, `/api/analyze`, `/api/report`, Supabase, ownership |
+| `packages/core` (`@boxbrain/core`) | Person 2: Zod types, `analyze(project)`, seed fixtures for tests, warning codes |
 | `docs/PERSON2-PLAN.md` | Person 2 implementation notes |
 
-**Person 1** implements Next.js routes on Vercel exactly as in `API-CONTRACT.md` and imports `@boxbrain/core` — do not reimplement formulas in the UI.
+**Person 1** implements Next.js routes on Vercel per `API-CONTRACT.md` — link input UI, results dashboard, Supabase — no formula duplication.
 
-**Person 2** changes types or scoring → update `API-CONTRACT.md` changelog and ping the channel.
+**Person 2** owns schemas + rules; validates AI output with `ComponentSchema`; never scrapes URLs in core.
 
-**Person 3** calls `POST /api/report` with `{ project, result }` from analyze; never recalculates budgets.
+**Person 3** owns **`POST /api/extract`** and **`POST /api/report`**; extraction prompts must cite uncertainty; report must not override deterministic numbers.
 
 Deployment: **Vercel** (app + API routes) + optional **Supabase** (project JSON persistence). Deterministic analysis runs on the server via `@boxbrain/core` (no separate rules microservice for hackathon).
 
@@ -276,18 +329,16 @@ Owns:
 
 Deliverables:
 
-- User can load sample LPR pedestal project
-- User can click “Analyze”
-- User sees a clean dashboard with results
-- User can visually understand the proposed layout
+- User pastes **product links**, sees extracted spec table, can edit fields
+- User clicks “Analyze” → dashboard with score, warnings, layout
+- Optional: load backup fixture via dev route only
 
 ### Person 2 — Rules engine + data model
 
 Owns:
 
-- Component schema
-- Project schema
-- Seed component library
+- Component / Project / AnalysisResult schemas (Zod)
+- Validation of AI-extracted components (reject or flag bad rows)
 - Power budget calculation
 - PoE budget calculation
 - Battery runtime calculation
@@ -302,24 +353,21 @@ Deliverables:
 - Clear warning codes and severity levels
 - Reusable analysis function
 
-### Person 3 — AI summarization + report generation
+### Person 3 — AI extraction + report generation
 
 Owns:
 
-- AI prompt design
-- Structured output from AI
-- Executive summary
-- Wiring recommendations
-- Risk explanation
-- Final verdict
-- Markdown export packet
+- **Spec extraction** from product URLs (`POST /api/extract`)
+- Structured JSON matching `Component` schema per link
+- Confidence + `fields_missing` when datasheets are incomplete
+- Report generation (`POST /api/report`) from `{ project, result }`
+- Executive summary, wiring/layout narrative, Markdown export
 
 Deliverables:
 
-- AI converts analysis JSON into a polished report
-- AI does not invent specs
-- AI explains risks in practical language
-- Exportable design packet works
+- Pasting 4–6 kiosk demo links yields a usable `Component[]` (with honest gaps)
+- Extraction does not fabricate certainties — unknown stays unknown
+- Report explains deterministic results; never overrides watts, runtime, or score
 
 ---
 
@@ -395,6 +443,10 @@ type Component = {
   notes?: string[];
 
   source_url?: string;
+
+  /** Set by extraction layer — not used in rules math */
+  extraction_confidence?: "high" | "medium" | "low";
+  extraction_fields_missing?: string[];
 };
 ```
 
@@ -687,9 +739,28 @@ Suggested statuses:
 
 ## AI behavior rules
 
+Two AI phases — **extraction** and **report** — with different rules.
+
+### Extraction AI (per product link)
+
+**Should:**
+
+- Read available page content (fetched HTML, PDF text, or user-pasted spec)
+- Map fields into `Component` schema
+- Set `source_url`, `extraction_confidence`, `extraction_fields_missing`
+- Prefer datasheet numbers over marketing blurbs
+- Leave fields **omitted** when not found (do not guess dimensions or temps)
+
+**Should not:**
+
+- Invent certifications, IP/NEMA ratings, or operating temps
+- Treat “up to X W” as typical draw without labeling assumption in `notes`
+
+### Report AI (after analyze)
+
 The AI should act like a practical hardware systems reviewer.
 
-### The AI should
+### The report AI should
 
 - Explain deterministic results clearly
 - Identify likely gotchas
@@ -699,7 +770,7 @@ The AI should act like a practical hardware systems reviewer.
 - Distinguish between calculated facts and assumptions
 - Produce a clean build packet
 
-### The AI should not
+### The report AI should not
 
 - Invent missing dimensions
 - Invent operating temperature ranges
@@ -727,7 +798,27 @@ Avoid language like:
 
 ---
 
-## AI prompt template
+## AI prompt template — spec extraction (per link)
+
+```text
+You are BoxBrain's component spec extractor.
+
+Input: a product page URL and optional page text / datasheet excerpt.
+
+Output: one JSON object matching the BoxBrain Component schema.
+
+Rules:
+- Only include fields you can support from the provided text.
+- List unsupported fields in extraction_fields_missing.
+- Set extraction_confidence: high | medium | low.
+- typical_power_w vs max_power_w: use datasheet values; if only "max" is listed, set max_power_w and leave typical_power_w null.
+- For power_supply: set output_power_w to rated DC output watts, not idle draw.
+- Do not invent operating temperature or IP ratings.
+
+Return valid JSON only.
+```
+
+## AI prompt template — design report
 
 Use this after deterministic analysis is complete.
 
@@ -766,9 +857,51 @@ Return:
 
 ---
 
-## Demo seed project
+## Primary demo: Indoor Edge AI kiosk (live)
 
-Use this seed project for the hackathon demo.
+**Story:** A retail or campus team is stuffing a **mini PC, touch display, receipt printer, PoE camera, PoE switch, and UPS** into a **wall-mount enclosure** for a self-service kiosk.
+
+**Why this demo (vs LPR):** Indoor, different failure modes (display heat, USB power, shallow depth, UPS ride-through vs 4h outdoor battery), and parts are easy to find on public product pages.
+
+**Example link set** (replace with real URLs your team validates before demo):
+
+| Role | Example search / vendor |
+|------|-------------------------|
+| Compute | Intel NUC / Lenovo ThinkCentre Tiny |
+| Display | Elo / LG open-frame touch 15" |
+| Printer | Star TSP143III or similar USB thermal |
+| Camera | Axis / Hanwha indoor PoE dome |
+| Switch | 8-port PoE+ desktop switch |
+| UPS | APC Back-UPS 425–600 VA |
+
+**Enclosure sketch for demo constraints:**
+
+```text
+500mm H x 400mm W x 200mm D — indoor, vented, no direct sun
+Ambient 10°C – 35°C
+UPS ride-through target: 30 minutes
+```
+
+**Expected issue themes** (once real specs are extracted):
+
+- Volume tight with display + PC + UPS
+- USB printer power from PC vs powered hub
+- PoE budget for camera + switch uplink
+- Heat from display + PC in shallow box
+- Service clearance for display cables and printer paper path
+
+**Demo script:**
+
+1. Paste 5–6 links → Extract → show spec table with confidence badges  
+2. User confirms enclosure constraints → Analyze  
+3. Show score + top warnings + layout zones  
+4. Generate report packet  
+
+---
+
+## Backup demo: Outdoor LPR pedestal (dev & fallback only)
+
+> Use only if live extraction fails. Implemented as `getBackupDemoProject()` in `@boxbrain/core` for tests. **Do not present this as the product story.**
 
 ### Project
 
@@ -961,16 +1094,16 @@ Recommended app layout:
 
 ---
 
-## Example final verdict language
+## Example final verdict language (kiosk-shaped)
 
 ```text
-Preliminary verdict: High risk but prototypeable with changes.
+Preliminary verdict: Caution (72/100) — likely prototypeable with layout and power fixes.
 
-The selected components can likely fit inside the enclosure by volume, but the current design has three major risks: battery runtime, cold-weather battery operation, and thermal buildup in a sealed outdoor enclosure under direct sun.
+Extracted specs suggest the mini PC and UPS fit by volume, but the open-frame display depth and printer service clearance need verification in CAD. PoE budget appears sufficient for one camera at typical draw; confirm switch headroom if you add a second camera later.
 
-The PoE budget appears acceptable for two cameras at maximum draw, but the power architecture is incomplete because the PoE switch requires a 48V rail while the backup battery is 12V. Add a verified DC-DC boost converter, inverter/UPS architecture, or use a battery system designed for the PoE switch input voltage.
+The UPS may not meet the 30-minute ride-through target at peak PC + display load — verify against the UPS vendor runtime chart at your actual wattage.
 
-Do not treat this as production-ready until the thermal design, power conversion, fusing, grounding, and outdoor cable-entry details are reviewed by a qualified engineer or installer.
+Do not treat this as production-ready until thermal/airflow around the display, AC grounding, and kiosk cable strain relief are reviewed by a qualified installer.
 ```
 
 ---
@@ -979,15 +1112,15 @@ Do not treat this as production-ready until the thermal design, power conversion
 
 The demo succeeds if the judges/users understand this in under 60 seconds:
 
-1. User has hardware parts and an enclosure idea.
-2. BoxBrain analyzes the build before CAD.
-3. It finds real compatibility issues.
-4. It gives practical recommendations.
-5. It produces a useful design-review packet.
+1. User pastes **real product links** (not a canned cart).
+2. BoxBrain **extracts specs** and shows what it knows vs what is missing.
+3. Deterministic checks find **real compatibility issues** on those specs.
+4. The report gives **practical next steps** without faking certifications.
+5. They could paste **their** links next and get the same pipeline.
 
 The demo should make people say:
 
-> “I would use this before ordering parts or asking an engineer to start CAD.”
+> “I would paste my vendor links before ordering parts or opening CAD.”
 
 ---
 
