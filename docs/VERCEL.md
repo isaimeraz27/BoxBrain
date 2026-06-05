@@ -1,20 +1,56 @@
-# Vercel deployment (fix 404)
+# Vercel deployment (fix 404 / auth wall)
 
 BoxBrain is a **monorepo**. The Next.js app lives in `apps/web/`, not the repo root.
 
-## Required Vercel setting (most common 404 cause)
+## Issue A — Preview URL shows login / “Authentication Required” (401)
 
-1. [vercel.com/dashboard](https://vercel.com/dashboard) → your **BoxBrain** project  
-2. **Settings** → **General**  
-3. **Root Directory** → click **Edit** → enter:
+URLs like:
+```
+https://box-brain-bapw6z8ow-isaimeraz27-5193s-projects.vercel.app/
+```
+
+This is **Vercel Deployment Protection** — the app may be deployed fine, but Vercel blocks public access.
+
+### Fix
+
+1. [vercel.com/dashboard](https://vercel.com/dashboard) → **box-brain** project  
+2. **Settings** → **Deployment Protection**  
+3. For a public hackathon demo, **disable** protection on **Preview** (and **Production** if enabled)  
+   - Or set to allow **public** access without Vercel login  
+4. Save → **Redeploy**
+
+After this, preview URLs work without logging into Vercel.
+
+---
+
+## Issue B — `box-brain.vercel.app` shows NOT_FOUND (404)
+
+This means the **production domain** is not linked to a successful deployment (or Root Directory is wrong).
+
+### Fix 1 — Root Directory (required)
+
+1. **Settings** → **General**  
+2. **Root Directory** → **Edit** → set to:
 
    ```
    apps/web
    ```
 
-4. Save, then **Deployments** → **Redeploy** (use **Clear cache** if offered)
+3. Save
 
-If Root Directory is blank or `.`, Vercel deploys the repo root (no Next.js app) → **404**.
+### Fix 2 — Promote latest deployment to Production
+
+1. **Deployments** tab  
+2. Open the latest **Ready** deployment (green)  
+3. Click **⋯** → **Promote to Production** (if not already)  
+4. Or **Redeploy** from `main` with **Production** checked
+
+### Fix 3 — Confirm domain
+
+1. **Settings** → **Domains**  
+2. Confirm `box-brain.vercel.app` is listed and assigned to **Production**
+
+---
 
 ## Build settings (auto from `apps/web/vercel.json`)
 
