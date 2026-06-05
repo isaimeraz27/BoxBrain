@@ -9,14 +9,15 @@
     "apps/*"
   ],
   "scripts": {
-    "typecheck": "tsc --noEmit",
-    "test:fallback": "tsx src/report/__tests__/fallback-report.test.ts",
-    "demo:report": "tsx scripts/demo-report.ts",
-    "test": "npm test -w @boxbrain/core",
-    "build:core": "npm run build -w @boxbrain/core"
+    "build:core": "npm run build -w @boxbrain/core",
+    "typecheck": "npm run build:core && tsc --noEmit",
+    "test:fallback": "npm run build:core && tsx src/report/__tests__/fallback-report.test.ts",
+    "demo:report": "npm run build:core && tsx scripts/demo-report.ts",
+    "test": "npm test -w @boxbrain/core"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.100.1",
+    "@boxbrain/core": "workspace:*",
     "dotenv": "^17.4.2",
     "zod": "^4.4.3"
   },

@@ -93,12 +93,13 @@ function buildMissingInformation(analysis: AnalysisResult): string[] {
   for (const w of analysis.all_warnings) {
     if (
       w.code === WARNING_CODES.MISSING_SPEC ||
-      w.code === WARNING_CODES.MISSING_POWER_DATA ||
-      w.code === WARNING_CODES.MISSING_TEMP_DATA
+      w.code === WARNING_CODES.MISSING_POWER_SPEC ||
+      w.code === WARNING_CODES.BATTERY_SPEC_UNKNOWN ||
+      w.code === WARNING_CODES.POE_SPEC_UNKNOWN
     ) {
       items.add(w.message);
     }
-    if (w.code === WARNING_CODES.POWER_ARCHITECTURE_INCOMPLETE) {
+    if (w.code === WARNING_CODES.MISSING_VOLTAGE_CONVERSION) {
       items.add(w.title);
     }
   }
@@ -139,8 +140,9 @@ function layoutRecommendations(
 function computeConfidence(analysis: AnalysisResult): VerdictConfidence {
   const missingCodes = new Set<string>([
     WARNING_CODES.MISSING_SPEC,
-    WARNING_CODES.MISSING_POWER_DATA,
-    WARNING_CODES.MISSING_TEMP_DATA,
+    WARNING_CODES.MISSING_POWER_SPEC,
+    WARNING_CODES.BATTERY_SPEC_UNKNOWN,
+    WARNING_CODES.POE_SPEC_UNKNOWN,
   ]);
   const missing = analysis.all_warnings.filter((w) => missingCodes.has(w.code));
   if (missing.some((w) => w.severity === "critical")) return "low";
@@ -163,7 +165,7 @@ function buildOpenQuestions(analysis: AnalysisResult): string[] {
   const questions: string[] = [];
   if (
     analysis.all_warnings.some(
-      (w) => w.code === WARNING_CODES.POWER_ARCHITECTURE_INCOMPLETE,
+      (w) => w.code === WARNING_CODES.MISSING_VOLTAGE_CONVERSION,
     )
   ) {
     questions.push(
@@ -181,7 +183,9 @@ function buildOpenQuestions(analysis: AnalysisResult): string[] {
   }
   if (
     analysis.all_warnings.some(
-      (w) => w.code === WARNING_CODES.THERMAL_HIGH_RISK_SEALED_OUTDOOR,
+      (w) =>
+        w.code === WARNING_CODES.THERMAL_HIGH_SEALED ||
+        w.code === WARNING_CODES.THERMAL_MEDIUM,
     )
   ) {
     questions.push(
