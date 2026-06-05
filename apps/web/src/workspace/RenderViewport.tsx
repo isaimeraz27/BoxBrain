@@ -239,9 +239,9 @@ function InnerBlock({ block }: { block: ComponentBlock }) {
   );
 }
 
-function Enclosure({ status }: { status: "idle" | "rendering" | "ready" }) {
+function Enclosure({ status }: { status: "idle" | "rendering" | "ready" | "error" }) {
   const faces = buildFaces();
-  const spinning = status !== "idle";
+  const spinning = status === "rendering" || status === "ready";
   const duration = status === "rendering" ? "14s" : "26s";
   const boxStyle: CSSProperties = {
     width: BOX_W,

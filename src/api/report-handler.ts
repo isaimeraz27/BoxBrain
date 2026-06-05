@@ -8,12 +8,14 @@ export function validateReportRequest(
   if (!body || typeof body !== "object") {
     return { ok: false, error: "Request body must be a JSON object" };
   }
-  const { project, analysis } = body as Record<string, unknown>;
+  const record = body as Record<string, unknown>;
+  const { project } = record;
+  const analysis = record.analysis ?? record.result;
   if (!project || typeof project !== "object") {
     return { ok: false, error: "Missing project" };
   }
   if (!analysis || typeof analysis !== "object") {
-    return { ok: false, error: "Missing analysis" };
+    return { ok: false, error: "Missing analysis (or result)" };
   }
   const p = project as Project;
   const a = analysis as AnalysisResult;

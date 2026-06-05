@@ -14,7 +14,9 @@
     "test:fallback": "npm run build:core && tsx src/report/__tests__/fallback-report.test.ts",
     "demo:report": "npm run build:core && tsx scripts/demo-report.ts",
     "test:db": "npm run build:core && tsx scripts/test-db.ts",
-    "test": "npm test -w @boxbrain/core"
+    "test": "npm test -w @boxbrain/core",
+    "dev:web": "npm run build:core && npm run dev -w @boxbrain/web",
+    "build:web": "npm run build:core && npm run build -w @boxbrain/web"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.100.1",

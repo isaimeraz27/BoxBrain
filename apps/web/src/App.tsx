@@ -76,7 +76,7 @@ export default function App() {
     setScreen("workspace");
   }
 
-  // Real backend call: build -> POST /api/analyze -> render AnalysisResult.
+  // Real backend: analyze -> AI report -> optional Supabase persist.
   async function handleAnalyze(built: Project, summary: string) {
     if (!activeProject) return;
     const id = activeProject.id;
@@ -98,7 +98,7 @@ export default function App() {
         body: JSON.stringify({ project: built }),
       });
       const data = (await res.json()) as
-        | { analysis: AnalysisResult }
+        | { analysis: AnalysisResult; result?: AnalysisResult }
         | { error: string; details?: unknown; message?: string };
 
       if (!res.ok || !("analysis" in data)) {
@@ -116,12 +116,79 @@ export default function App() {
       }
 
       const analysis = data.analysis;
-      patchProject(id, { status: "ready", result: analysis });
+
       appendMessages(id, {
         id: uid("msg"),
         role: "assistant",
-        text: `Done. Buildability ${analysis.buildability_score}/100 — ${analysis.summary.headline}. ${analysis.all_warnings.length} finding(s); see the dashboard on the right.`,
+        text: "Analysis complete. Generating the AI design-review report…",
       });
+
+      let result: AnalysisResult = analysis;
+      let markdownExport: string | undefined;
+      let reportSource: "anthropic" | "fallback" | undefined;
+      let aiReportPayload: unknown;
+
+      try {
+        const reportRes = await fetch("/api/report", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ project: built, analysis }),
+        });
+        const reportData = (await reportRes.json()) as {
+          report?: AnalysisResult["report"];
+          ai_report?: unknown;
+          markdown_export?: string;
+          source?: "anthropic" | "fallback";
+          error?: string;
+        };
+
+        if (reportRes.ok && reportData.report) {
+          result = { ...analysis, report: reportData.report };
+          markdownExport = reportData.markdown_export;
+          reportSource = reportData.source;
+          aiReportPayload = reportData.ai_report;
+        }
+      } catch {
+        // Report is optional — dashboard still works with analysis-only.
+      }
+
+      patchProject(id, {
+        status: "ready",
+        result,
+        markdownExport,
+        reportSource,
+      });
+
+      const reportNote = result.report
+        ? ` Report (${reportSource ?? "ready"}) is on the Report tab.`
+        : "";
+      appendMessages(id, {
+        id: uid("msg"),
+        role: "assistant",
+        text: `Done. Buildability ${analysis.buildability_score}/100 — ${analysis.summary.headline}. ${analysis.all_warnings.length} finding(s); see the dashboard on the right.${reportNote}`,
+      });
+
+      // Best-effort persist when Supabase is configured on the server.
+      void fetch("/api/persist", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          project: built,
+          analysis,
+          report: aiReportPayload,
+          markdown_export: markdownExport,
+          source: reportSource,
+          project_id: activeProject.supabaseProjectId,
+        }),
+      })
+        .then(async (persistRes) => {
+          if (!persistRes.ok) return;
+          const saved = (await persistRes.json()) as { project_id?: string };
+          if (saved.project_id) {
+            patchProject(id, { supabaseProjectId: saved.project_id });
+          }
+        })
+        .catch(() => undefined);
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Network error";
       patchProject(id, { status: "error", error: msg });
@@ -193,6 +260,7 @@ export default function App() {
               <ResultPanel
                 result={activeProject.result}
                 project={activeProject.project ?? null}
+                markdownExport={activeProject.markdownExport}
               />
             ) : (
               <RenderViewport project={activeProject} />
@@ -211,9 +279,11 @@ export default function App() {
 function ResultPanel({
   result,
   project,
+  markdownExport,
 }: {
   result: AnalysisResult;
   project: Project | null;
+  markdownExport?: string;
 }) {
   // The dashboard renderers were built light-themed; wrap on a light surface
   // so they stay readable inside the dark workspace.
@@ -222,7 +292,13 @@ function ResultPanel({
       <div className="space-y-6 p-6">
         <ScoreHeader result={result} />
         {project && <LayoutDiagram result={result} project={project} />}
-        {project && <DetailTabs result={result} project={project} />}
+        {project && (
+          <DetailTabs
+            result={result}
+            project={project}
+            markdownExport={markdownExport}
+          />
+        )}
         <p className="pb-4 text-center text-xs text-slate-400">{DISCLAIMER}</p>
       </div>
     </div>

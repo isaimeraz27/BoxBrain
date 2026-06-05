@@ -29,6 +29,9 @@ export type WorkspaceProject = {
   // Populated after a successful POST /api/analyze.
   project?: Project;
   result?: AnalysisResult;
+  markdownExport?: string;
+  reportSource?: "anthropic" | "fallback";
+  supabaseProjectId?: string;
   error?: string;
 };
 

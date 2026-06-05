@@ -13,6 +13,7 @@ import type {
 import { emptyConstraints, emptyComponent } from "../forms/formTypes";
 import { buildProject } from "../forms/buildProject";
 import type { Project } from "../types";
+import { componentToDraft } from "../lib/component-map";
 
 /* ------------------------------------------------------------------ */
 /* Helpers                                                            */
@@ -36,8 +37,7 @@ function nameFromUrl(url: string): string {
   }
 }
 
-// Stand-in for POST /api/extract until the AI endpoint is wired.
-// Turns link rows into low-confidence Component drafts the user then edits.
+// Local fallback if /api/extract is unreachable.
 function stubExtract(links: ComponentLinkDraft[]): ComponentDraft[] {
   return links
     .filter((l) => l.url.trim().length > 0)
@@ -172,13 +172,53 @@ export default function ChatPanel({
 
   const meta = MODE_META[project.mode];
 
-  function handleExtract() {
+  const [extractError, setExtractError] = useState<string | null>(null);
+
+  async function handleExtract() {
     setExtracting(true);
-    window.setTimeout(() => {
-      setComponents(stubExtract(links));
+    setExtractError(null);
+
+    const validLinks = links.filter((l) => l.url.trim().length > 0);
+    const page_text_by_url: Record<string, string> = {};
+    for (const l of validLinks) {
+      const text = l.pastedSpecs?.trim();
+      if (text) page_text_by_url[l.url.trim()] = text;
+    }
+
+    try {
+      const res = await fetch("/api/extract", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          links: validLinks.map((l) => ({
+            url: l.url.trim(),
+            quantity: l.quantity || 1,
+          })),
+          page_text_by_url,
+        }),
+      });
+
+      const data = (await res.json()) as {
+        components?: import("../types").Component[];
+        error?: string;
+        message?: string;
+      };
+
+      if (!res.ok || !data.components) {
+        setComponents(stubExtract(validLinks));
+        setExtractError(
+          data.error ?? data.message ?? "Extract API failed — using local preview.",
+        );
+      } else {
+        setComponents(data.components.map(componentToDraft));
+      }
+    } catch {
+      setComponents(stubExtract(validLinks));
+      setExtractError("Couldn't reach /api/extract — using local preview.");
+    } finally {
       setExtracting(false);
       setStep("specs");
-    }, 1200);
+    }
   }
 
   function handleAnalyze() {
@@ -250,10 +290,15 @@ export default function ChatPanel({
             )}
             {step === "specs" && (
               <div>
+                {extractError && (
+                  <p className="mb-3 rounded-lg border border-amber-400/20 bg-amber-400/10 px-3 py-2 text-xs text-amber-200">
+                    {extractError}
+                  </p>
+                )}
                 <p className="mb-3 text-xs text-slate-400">
-                  Review and edit the extracted specs. Extraction is a preview
-                  stub — confidence is low until the AI endpoint is connected,
-                  so please verify each value before analyzing.
+                  Review and edit extracted specs. Paste product specs on the
+                  links step for better extraction. Verify values before
+                  analyzing.
                 </p>
                 <ComponentSpecEditor
                   value={components}

@@ -594,8 +594,10 @@ function ReportParagraph({
 
 function ReportPanel({
   result,
+  markdownExport,
 }: {
   result: AnalysisResult;
+  markdownExport?: string;
 }): React.JSX.Element {
   const report = result.report;
   if (!report) {
@@ -605,6 +607,21 @@ function ReportPanel({
       </div>
     );
   }
+
+  function downloadMarkdown() {
+    if (!markdownExport) {
+      window.print();
+      return;
+    }
+    const blob = new Blob([markdownExport], { type: "text/markdown;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "boxbrain-design-review.md";
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
@@ -613,10 +630,10 @@ function ReportPanel({
         </h2>
         <button
           type="button"
-          onClick={() => window.print()}
+          onClick={downloadMarkdown}
           className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-600 transition-colors hover:border-indigo-300 hover:text-indigo-600"
         >
-          Export
+          {markdownExport ? "Download Markdown" : "Print"}
         </button>
       </div>
 
@@ -659,9 +676,11 @@ function ReportPanel({
 export default function DetailTabs({
   result,
   project,
+  markdownExport,
 }: {
   result: AnalysisResult;
   project: Project;
+  markdownExport?: string;
 }): React.JSX.Element {
   const [active, setActive] = React.useState<TabKey>("specs");
 
@@ -698,7 +717,9 @@ export default function DetailTabs({
         {active === "battery" && <BatteryPanel result={result} />}
         {active === "thermal" && <ThermalPanel result={result} />}
         {active === "wiring" && <WiringPanel result={result} />}
-        {active === "report" && <ReportPanel result={result} />}
+        {active === "report" && (
+          <ReportPanel result={result} markdownExport={markdownExport} />
+        )}
       </div>
     </div>
   );
