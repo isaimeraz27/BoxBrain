@@ -1,4 +1,4 @@
-import type { AnalysisResult } from "../types";
+import type { AnalysisResult } from "../src/types";
 
 /** Flat report shape rendered by the Report tab. */
 export type UiReport = NonNullable<AnalysisResult["report"]>;

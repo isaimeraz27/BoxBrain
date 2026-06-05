@@ -13,7 +13,7 @@ import type {
 import { emptyConstraints, emptyComponent } from "../forms/formTypes";
 import { buildProject } from "../forms/buildProject";
 import type { Project } from "../types";
-import { componentToDraft } from "../lib/component-map";
+import { componentToDraft } from "../../lib/component-map";
 
 /* ------------------------------------------------------------------ */
 /* Helpers                                                            */

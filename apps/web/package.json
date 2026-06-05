@@ -13,11 +13,14 @@
     "@anthropic-ai/sdk": "^0.100.1",
     "@boxbrain/core": "*",
     "@boxbrain/extract": "*",
+    "@react-three/drei": "^10.0.0",
+    "@react-three/fiber": "^9.0.0",
     "@supabase/supabase-js": "^2.86.0",
     "dotenv": "^17.4.2",
     "next": "^15.1.6",
-    "react": "^19.0.0",
-    "react-dom": "^19.0.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "three": "^0.175.0",
     "zod": "^4.4.3"
   },
   "devDependencies": {

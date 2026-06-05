@@ -8,6 +8,10 @@
     "packages/*",
     "apps/*"
   ],
+  "overrides": {
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
   "scripts": {
     "build:core": "npm run build -w @boxbrain/core",
     "build:extract": "npm run build -w @boxbrain/extract",

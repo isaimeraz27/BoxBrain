@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import { useCallback, useMemo, useState } from "react";
 import type { AnalysisResult, Component, Project } from "@boxbrain/core";
-import type { AIReport } from "boxbrain/src/types/ai-report";
+import type { AIReport } from "@boxbrain/server/types/ai-report";
 import {
   computeComponentPlacements,
   enclosureSizeM,

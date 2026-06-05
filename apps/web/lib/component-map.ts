@@ -1,5 +1,5 @@
-import type { Component } from "../types";
-import type { ComponentDraft } from "../forms/formTypes";
+import type { Component } from "../src/types";
+import type { ComponentDraft } from "../src/forms/formTypes";
 
 /** Map server Component rows into editable form drafts. */
 export function componentToDraft(c: Component): ComponentDraft {
