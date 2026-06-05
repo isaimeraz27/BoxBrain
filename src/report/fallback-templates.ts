@@ -10,28 +10,34 @@ function fill(template: string, vars: TemplateVars): string {
   });
 }
 
-/** Section prose templates keyed by canonical rules-engine warning codes. */
+/** Section prose templates keyed by @boxbrain/core warning codes. */
 export const WARNING_TEMPLATES: Record<
   string,
   (w: Warning, vars: TemplateVars) => string
 > = {
-  [WARNING_CODES.BATTERY_RUNTIME_BELOW_DESIRED]: (w, v) =>
+  [WARNING_CODES.BATTERY_RUNTIME_BELOW_TARGET]: (w, v) =>
     fill(
       "Battery backup at typical load is estimated at {runtime_typical_h} h (max load {runtime_max_h} h), below the desired {desired_runtime_h} h. {message}",
       { ...v, message: w.message },
     ),
 
-  [WARNING_CODES.BATTERY_COLD_TEMP_MISMATCH]: (w, v) =>
+  [WARNING_CODES.BATTERY_TEMP_COLD]: (w, v) =>
     fill(
-      "The backup battery minimum operating temperature ({battery_min_c}°C) exceeds the project minimum ambient ({project_min_c}°C). Cold-weather operation needs verification or a different battery chemistry/rating. {message}",
+      "The backup battery minimum operating temperature ({battery_min_c}°C) exceeds the project minimum ambient ({project_min_c}°C). Cold-weather operation needs verification or a different battery rating. {message}",
       { ...v, message: w.message },
     ),
 
+  [WARNING_CODES.BATTERY_SPEC_UNKNOWN]: (w) =>
+    `Battery specification is incomplete. ${w.message}`,
+
   [WARNING_CODES.VOLTAGE_RAIL_MISMATCH]: (w, v) =>
     fill(
-      "Power rails do not align: {message} A verified DC-DC converter, UPS architecture, or battery system matched to the PoE switch input is required before build.",
+      "Power rails do not align: {message} A verified DC-DC converter, UPS architecture, or battery system matched to load input is required before build.",
       { ...v, message: w.message },
     ),
+
+  [WARNING_CODES.MISSING_VOLTAGE_CONVERSION]: (w) =>
+    `Power conversion path needs documentation: ${w.message}`,
 
   [WARNING_CODES.POWER_SUPPLY_UNDERSIZED]: (w, v) =>
     fill(
@@ -39,7 +45,7 @@ export const WARNING_TEMPLATES: Record<
       { ...v, message: w.message },
     ),
 
-  [WARNING_CODES.MISSING_POWER_DATA]: (w) =>
+  [WARNING_CODES.MISSING_POWER_SPEC]: (w) =>
     `Power budget is incomplete due to missing component data. ${w.message}`,
 
   [WARNING_CODES.POE_BUDGET_EXCEEDED]: (w, v) =>
@@ -54,11 +60,8 @@ export const WARNING_TEMPLATES: Record<
       { ...v, message: w.message },
     ),
 
-  [WARNING_CODES.POE_BUDGET_TIGHT]: (w, v) =>
-    fill(
-      "PoE budget is tight: {required_poe_w} W required vs {available_poe_w} W available. Night/IR modes may push cameras above typical draw—confirm headroom. {message}",
-      { ...v, message: w.message },
-    ),
+  [WARNING_CODES.POE_SPEC_UNKNOWN]: (w) =>
+    `PoE specification is incomplete. ${w.message}`,
 
   [WARNING_CODES.PHYSICAL_UTILIZATION_HIGH]: (w, v) =>
     fill(
@@ -72,32 +75,41 @@ export const WARNING_TEMPLATES: Record<
       { ...v, message: w.message },
     ),
 
-  [WARNING_CODES.ENV_TEMP_MISMATCH]: (w, v) =>
+  [WARNING_CODES.PHYSICAL_UTILIZATION_NOT_RECOMMENDED]: (w, v) =>
     fill(
-      "One or more components are not rated for the project ambient range ({project_min_c}°C to {project_max_c}°C). {message}",
+      "Utilization {utilization_percent}% is critically high; detailed CAD and clearance checks are required. {message}",
       { ...v, message: w.message },
     ),
 
-  [WARNING_CODES.ENV_HEAT_RISK]: (w) =>
-    `Heat exposure risk for outdoor/direct-sun deployment. ${w.message}`,
+  [WARNING_CODES.ENV_COLD_RISK]: (w, v) =>
+    fill(
+      "Cold-weather risk: project minimum ambient is {project_min_c}°C. {message}",
+      { ...v, message: w.message },
+    ),
 
-  [WARNING_CODES.THERMAL_HIGH_RISK]: (w, v) =>
+  [WARNING_CODES.ENV_HEAT_RISK]: (w, v) =>
+    fill(
+      "Heat exposure risk for project ambient up to {project_max_c}°C. {message}",
+      { ...v, message: w.message },
+    ),
+
+  [WARNING_CODES.ENV_OUTDOOR_SUN]: (w, v) =>
+    fill(
+      "Outdoor direct sun exposure ({sun_exposure}) may raise internal temperatures above ambient assumptions. {message}",
+      { ...v, message: w.message },
+    ),
+
+  [WARNING_CODES.THERMAL_MEDIUM]: (w, v) =>
     fill(
       "Estimated heat load is {heat_load_w} W with thermal risk rated {thermal_risk}. {message}",
       { ...v, message: w.message },
     ),
 
-  [WARNING_CODES.THERMAL_HIGH_RISK_SEALED_OUTDOOR]: (w, v) =>
+  [WARNING_CODES.THERMAL_HIGH_SEALED]: (w, v) =>
     fill(
-      "Sealed outdoor enclosure with {heat_load_w} W typical load and {sun_exposure} sun exposure—passive cooling may be insufficient. Plan vents, fan, heat sinking, or climate-rated enclosure and validate with testing. {message}",
+      "Sealed enclosure with {heat_load_w} W typical load and {sun_exposure} sun exposure—passive cooling may be insufficient. Plan vents, fan, heat sinking, or validate with testing. {message}",
       { ...v, message: w.message },
     ),
-
-  [WARNING_CODES.POWER_ARCHITECTURE_INCOMPLETE]: (w) =>
-    `Power distribution architecture needs clarification. ${w.message}`,
-
-  [WARNING_CODES.OUTDOOR_SURGE_PROTECTION_NEEDED]: (w) =>
-    `Outdoor cable entry and protection: ${w.message}`,
 
   [WARNING_CODES.MISSING_SPEC]: (w) =>
     `Missing specification: ${w.message}`,

@@ -1,26 +1,23 @@
 /**
  * API request/response types for BoxBrain analyze → report flow.
- * Domain types are re-exported from `src/types` — do not duplicate them here.
+ * Domain types re-exported from @boxbrain/core.
  */
 
 export type {
-  AIReport,
-  AIReportSections,
-  AIReportVerdict,
   AnalysisResult,
-  BuildabilityStatus,
   Component,
-  ComponentCategory,
   LayoutZone,
   Project,
-  ReportSection,
-  TopRisk,
-  VerdictConfidence,
+  SummaryStatus,
   Warning,
-  WarningSeverity,
-} from "../types/index.js";
+} from "@boxbrain/core";
 
-import type { AIReport, AnalysisResult, Project } from "../types/index.js";
+export type { SummaryStatus as BuildabilityStatus } from "@boxbrain/core";
+
+import type { AIReport } from "../types/ai-report.js";
+import type { AnalysisResult, Project } from "@boxbrain/core";
+
+export type { AIReport };
 
 export type AnalyzeRequest = {
   project: Project;
