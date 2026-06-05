@@ -9,7 +9,15 @@ let envLoaded = false;
 /** Load `.env` from project root (cloud workspace or local). */
 function ensureEnvLoaded(): void {
   if (envLoaded) return;
-  loadDotenv({ path: resolve(process.cwd(), ".env") });
+  const roots = [
+    process.cwd(),
+    resolve(process.cwd(), "../.."),
+    resolve(process.cwd(), ".."),
+  ];
+  for (const root of roots) {
+    loadDotenv({ path: resolve(root, ".env"), override: true });
+    loadDotenv({ path: resolve(root, ".env.local"), override: true });
+  }
   envLoaded = true;
 }
 
@@ -22,7 +30,7 @@ export type AnthropicConfig = {
 
 export function getAnthropicConfig(): AnthropicConfig {
   ensureEnvLoaded();
-  const apiKey = process.env.ANTHROPIC_API_KEY?.trim();
+  const apiKey = process.env.ANTHROPIC_API_KEY?.trim() || undefined;
   const maxTokensRaw = process.env.ANTHROPIC_MAX_TOKENS?.trim();
   const maxTokens = maxTokensRaw ? Number(maxTokensRaw) : 16384;
 

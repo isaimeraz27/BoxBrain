@@ -10,13 +10,16 @@
   ],
   "scripts": {
     "build:core": "npm run build -w @boxbrain/core",
+    "build:extract": "npm run build -w @boxbrain/extract",
     "typecheck": "npm run build:core && tsc --noEmit",
     "test:fallback": "npm run build:core && tsx src/report/__tests__/fallback-report.test.ts",
     "demo:report": "npm run build:core && tsx scripts/demo-report.ts",
     "test:db": "npm run build:core && tsx scripts/test-db.ts",
     "test": "npm test -w @boxbrain/core",
-    "dev:web": "npm run build:core && npm run dev -w @boxbrain/web",
-    "build:web": "npm run build:core && npm run build -w @boxbrain/web"
+    "check:env": "tsx scripts/check-env.ts",
+    "dev": "npm run build:core && npm run build:extract && npm run dev -w @boxbrain/web",
+    "dev:web": "npm run build:core && npm run build:extract && npm run dev -w @boxbrain/web",
+    "build:web": "npm run build:core && npm run build:extract && npm run build -w @boxbrain/web"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.100.1",

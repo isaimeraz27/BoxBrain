@@ -3,6 +3,8 @@ import {
   handleExtract,
 } from "../../../../../src/api/extract-handler";
 
+export const maxDuration = 120;
+
 export async function POST(req: Request) {
   let body: unknown;
   try {
@@ -15,12 +17,13 @@ export async function POST(req: Request) {
   }
 
   try {
-    const result = handleExtract(body);
+    const result = await handleExtract(body);
     return Response.json(result);
   } catch (err) {
     if (err instanceof ExtractValidationError) {
       return Response.json({ error: err.message }, { status: err.status });
     }
+    console.error("[api/extract]", err);
     return Response.json(
       {
         error: "extract_failed",

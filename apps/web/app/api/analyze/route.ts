@@ -9,7 +9,7 @@ export async function POST(req: Request) {
   } catch {
     return Response.json(
       { error: "invalid_json", message: "Request body must be JSON." },
-      { status: 400 }
+      { status: 400 },
     );
   }
 
@@ -28,7 +28,7 @@ export async function POST(req: Request) {
           message: i.message,
         })),
       },
-      { status: 400 }
+      { status: 400 },
     );
   }
 
@@ -41,7 +41,7 @@ export async function POST(req: Request) {
         error: "analyze_failed",
         message: err instanceof Error ? err.message : "Unknown error",
       },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

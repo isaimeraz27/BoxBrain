@@ -6,6 +6,8 @@ import {
 import { exportDesignPacket } from "../../../../../src/report/markdown-export";
 import { mapApiReportToUi } from "@/lib/report-ui";
 
+export const maxDuration = 120;
+
 export async function POST(req: Request) {
   let body: unknown;
   try {

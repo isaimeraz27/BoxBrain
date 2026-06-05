@@ -23,7 +23,7 @@ import type {
 
 export const HTTP_METHOD = "POST" as const;
 
-export type ApiRouteId = "analyze" | "report" | "analyze-and-report";
+export type ApiRouteId = "extract" | "analyze" | "report" | "analyze-and-report";
 
 export type ApiRouteDefinition = {
   id: ApiRouteId;
@@ -36,6 +36,14 @@ export type ApiRouteDefinition = {
 };
 
 export const API_ROUTES: Record<ApiRouteId, ApiRouteDefinition> = {
+  extract: {
+    id: "extract",
+    path: "/api/extract",
+    method: HTTP_METHOD,
+    summary: "Extract Component specs from product URLs via Claude.",
+    requestType: "ExtractRequest",
+    responseType: "ExtractResponse",
+  },
   analyze: {
     id: "analyze",
     path: "/api/analyze",
